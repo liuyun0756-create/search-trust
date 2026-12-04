@@ -1,5 +1,5 @@
 import {readFile} from "node:fs/promises";
-import {basename} from "node:path";
+import {basename, dirname, resolve} from "node:path";
 
 /** @param {string} filename */
 export async function readFixtureMigration(filename) {
@@ -9,6 +9,7 @@ export async function readFixtureMigration(filename) {
   // Supabase grants EXECUTE to service_role by default in public. PGlite
   // starts without those grants. Load the production ACL after the older
   // v20 fixture audits and before the full-chain release/rollback tests.
-  const acl = await readFile(new URL("./acquisition-binding-production-acl.sql", import.meta.url), "utf8");
+  // Browser-test bundles run from an output directory. Resolve from the SQL input.
+  const acl = await readFile(resolve(dirname(filename), "../../src/lib/database/test-support/acquisition-binding-production-acl.sql"), "utf8");
   return migration + "\n" + acl;
 }
