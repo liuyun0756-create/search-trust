@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, {createElement} from "react";
+import React from "react";
 import {readFileSync} from "node:fs";
 import {renderToStaticMarkup} from "react-dom/server";
 import {renderToBuffer} from "@react-pdf/renderer";
@@ -7,6 +7,7 @@ import {expect, it} from "vitest";
 import {CapabilityReportDocument} from "@/components/report/CapabilityReportDocument";
 import {CapabilitySharedReport} from "@/components/report/CapabilitySharedReport";
 import {CapabilityReportPDFDocument} from "@/components/report/pdf/CapabilityReportPDFDocument";
+import {customerOverview} from "./customer-overview";
 import {buildApprovedCapabilityDelivery} from "./delivery";
 import {initialCapabilityRevision} from "./revision";
 import {projectCapabilityReport} from "./projection";
@@ -16,6 +17,9 @@ import withReviews from "./fixtures/version-matrix/v23.json";
 import withoutReviews from "./fixtures/version-matrix/v23-without-reviews.json";
 
 const internal = /\/payload\/|source_refs|provider_position|req_[a-f0-9]+|latitude|longitude|snapshot_id|Inspect source references|https?:\/\//i;
+const internalOperations = /\bbusiness\s+identity\b|\bconfirm\s+(?:the\s+)?identity\b|\bcollected\s+separately\b|\breassessment\b/i;
+const pageEvidenceLabels = ["Credential claims", "Discount offers", "Project narratives", "Work showcase sections", "Service pricing", "Project budget"];
+
 
 function pdfText(node:unknown):string {
   if (!node || typeof node !== "object") return "";
@@ -42,11 +46,16 @@ async function verifyDelivery(payload:unknown) {
   expect(sharedOverview?.issues.length).toBeLessThanOrEqual(3);
   expect(sharedOverview?.nextSteps.length).toBeLessThanOrEqual(3);
   expect(JSON.stringify(ownerClient)).not.toMatch(internal);
+  expect(JSON.stringify(ownerClient)).not.toMatch(internalOperations);
+  const pageRows = sharedOverview!.comparison!.rows.slice(-pageEvidenceLabels.length);
+  expect(pageRows.map(row => row.label)).toEqual(pageEvidenceLabels);
+  for (const row of pageRows) expect(row.values).toHaveLength(4);
 
   const owner = renderToStaticMarkup(<CapabilityReportDocument document={ownerClient}/>);
   const share = renderToStaticMarkup(<CapabilitySharedReport token="synthetic-preview" delivery={delivery}/>);
   const article = share.match(/<article\b[\s\S]*?<\/article>/)?.[0];
   expect(article).toBe(owner);
+  expect(owner).not.toMatch(internalOperations);
   const advisorHtml = renderToStaticMarkup(<CapabilityReportDocument document={advisor} technicalDetails/>);
   expect(advisorHtml.match(/Inspect source references/g)).toHaveLength(1);
 
@@ -56,6 +65,7 @@ async function verifyDelivery(payload:unknown) {
   }));
   expect(pdf.subarray(0,4).toString()).toBe("%PDF");
   expect(text).not.toMatch(internal);
+  expect(text).not.toMatch(internalOperations);
   const displayedCopy = [
     sharedOverview!.title, ...sharedOverview!.comparison!.businesses,
     ...sharedOverview!.comparison!.rows.flatMap(row => [row.label,...row.values]),
@@ -77,5 +87,40 @@ it.runIf(Boolean(process.env.SEARCHTRUST_V23_ART_REPORT))("renders the Art Dougl
   const payload:unknown = JSON.parse(readFileSync(process.env.SEARCHTRUST_V23_ART_REPORT!,"utf8"));
   const {ownerClient} = await verifyDelivery(payload);
   expect(ownerClient.title).toBe("Art Douglas Plumbing Inc · Local SEO report");
-  expect(ownerClient.customerOverview?.comparison?.rows.at(-1)?.values[0]).toContain("Discount offers: 6");
+  const overview = ownerClient.customerOverview!;
+  expect(overview.issues).toHaveLength(1);
+  expect(overview.issues[0].problem).toContain("480 total reviews versus 1,883 and 828");
+  expect(overview.issues[0].importance).toContain("may be one reason");
+  expect(overview.comparison?.rows.find(row => row.label === "Discount offers")?.values)
+    .toEqual(["6", "Not found in sample", "Not found in sample", "Not found in sample"]);
+  expect(overview.comparison?.rows.find(row => row.label === "Reviews in the last 90 days")?.values[0])
+    .toBe("Not assessed");
+});
+
+
+it("keeps the same page categories for positive, missing and unavailable evidence", () => {
+  const checked = validateCapabilityReport(withoutReviews.report);
+  if (!checked.ok) throw new Error(checked.code);
+  const rows = customerOverview(checked.report, []).comparison!.rows;
+  expect(rows.slice(-pageEvidenceLabels.length)).toEqual(pageEvidenceLabels.map(label => ({
+    label,
+    values: ["Not found in sample", "Not assessed", "Not assessed", "Not assessed"],
+  })));
+  expect(rows.find(row => row.label === "Reviews in the last 90 days")?.values[0]).toBe("Not assessed");
+});
+
+it("uses the approved issues in technical order without padding the list", () => {
+  const checked = validateCapabilityReport(withoutReviews.report);
+  if (!checked.ok) throw new Error(checked.code);
+  const {report} = checked;
+  expect(customerOverview(report, []).issues).toEqual([]);
+  const issues = customerOverview(report, [{id: "ac_review_market_sample"}, {id: "ac_restore_site_sample"}]).issues;
+  expect(issues.map(issue => issue.title)).toEqual([
+    "Fix access to important pages", "Recheck how your business appears in search",
+  ]);
+  expect(issues[1].problem).toContain("total reviews versus");
+  for (const issue of issues) {
+    expect(Object.keys(issue)).toEqual(["title", "problem", "importance", "remedy"]);
+    expect(issue.importance.match(/[.!?](?=\s|$)/g)).toHaveLength(1);
+  }
 });
