@@ -1,5 +1,6 @@
+import {readFixtureMigration} from "../database/test-support/read-fixture-migration.mjs";
 import { PGlite } from "@electric-sql/pglite";
-import { readFile, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +26,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
   for (const file of (await readdir("supabase/migrations")).filter(f => f.endsWith(".sql")).sort()) {
-    await db.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
+    await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
   }
   keyRepository = new SupabaseCaseRepository({
     rpc: async (name: string, args: { location: unknown }) => {

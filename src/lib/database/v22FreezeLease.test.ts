@@ -1,10 +1,11 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const version = "20261112090000_extend_freeze_preparation_lease.sql";
-const migration = await readFile(`supabase/migrations/${version}`, "utf8");
+const migration = await readFixtureMigration(`supabase/migrations/${version}`);
 const rollback = await readFile(`supabase/rollbacks/${version}`, "utf8");
 
 // Real historical freeze, heartbeat and fence functions run against local fixture
@@ -31,7 +32,7 @@ describe.each(["acquisition", "first_service"] as const)("%s freeze lease", kind
       create table capability_acquisition_runs(job_id uuid primary key,run_generation int,lease_token uuid,lease_until timestamptz);
       create table capability_first_service_runs(job_id uuid primary key,run_generation int,lease_token uuid,lease_until timestamptz);`);
     for (const file of ["20261021110000_queue_v22_acquisition_preparation.sql", "20261021180000_queue_v22_first_service_collection.sql"]) {
-      const source = await readFile(`supabase/migrations/${file}`, "utf8");
+      const source = await readFixtureMigration(`supabase/migrations/${file}`);
       for (const fn of source.matchAll(/create function public\.(?:claim_v22_\w+_preparation|heartbeat_v22_\w+_preparation|freeze_v22_\w+_preparation|fence_v22_\w+_manifest)\([\s\S]*?\$\$;/g)) {
         await db.exec(fn[0]);
       }

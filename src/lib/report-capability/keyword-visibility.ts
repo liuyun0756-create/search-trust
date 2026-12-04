@@ -28,7 +28,10 @@ export function keywordVisibilityValid(v:KeywordVisibility,m:AnalysisInputManife
   }));
 }
 function position(p:KeywordPosition,channel:'organic'|'local_pack'|'maps'){
-  return {status:p.status,text:p.status==='observed'
+  const unread = p.unread_results_at_least;
+  return {status:p.status,...(unread ? {
+    limitation: `At least ${unread} other ${unread === 1 ? "result could" : "results could"} not be read.`,
+  } : {}), text:p.status==='observed'
     ?p.rank_source==='response_order'?`Position ${p.position} in the returned sample.`:`Observed position: ${p.position}`
     :p.status==='not_detected'?channel==='organic'?FIRST_PAGE_ABSENT:channel==='local_pack'
       ?'Not observed in the sampled Map Pack.':'Not observed in the sampled Maps results.'

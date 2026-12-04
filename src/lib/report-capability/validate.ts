@@ -1,3 +1,4 @@
+import { CUSTOMER_REPORT_MANIFEST, CUSTOMER_REPORT_RULESET, CUSTOMER_REPORT_SCHEMA } from "./customer-report-version";
 import {actionAdviceValid} from "./action-advice";
 import {localEntityCoverageValid} from "./local-entity-coverage";
 import {possibleReasonsValid} from "./possible-reasons";
@@ -43,24 +44,30 @@ export function validateBusinessScope(value: unknown): value is BusinessScope {
 }
 
 function manifestLayout(m: AnalysisInputManifest): AnalysisInputManifest {
-  const inheritance = m.identity_inheritance;
-  if (!inheritance) return m;
-  return {...m, ruleset_version: inheritance.base_ruleset, schema_version: inheritanceVariants[inheritance.base_ruleset][0]};
+  const base = m.customer_report_base_ruleset ?? m.identity_inheritance?.base_ruleset;
+  return base ? {...m, ruleset_version: base, schema_version: inheritanceVariants[base][0]} : m;
 }
 
 function manifestValid(bound: AnalysisInputManifest) {
   const inheritance = bound.identity_inheritance;
-  const reviews = bound.ruleset_version === "v22_capability_public_v22";
+  const v23 = bound.ruleset_version === CUSTOMER_REPORT_RULESET;
+  const reviewsSource = bound.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3");
+  const reviews = bound.ruleset_version === "v22_capability_public_v22" || (v23 && reviewsSource);
+  const base = bound.customer_report_base_ruleset;
+  if (v23 !== (bound.schema_version === CUSTOMER_REPORT_MANIFEST)
+    || v23 !== Object.hasOwn(bound, "customer_report_base_ruleset")
+    || (v23 && (!base || base === "v22_capability_public_v13" || base === "v22_capability_public_v14"
+       || (inheritance && inheritance.base_ruleset !== base)))) return false;
   const variant = Object.entries(inheritedIdentityReportVersions).find(([ruleset]) => ruleset === bound.ruleset_version)?.[1];
-  if (Boolean(inheritance) !== Boolean(variant)
+  if (!v23 && (Boolean(inheritance) !== Boolean(variant)
     || Boolean(inheritance) !== Object.values(inheritedIdentityReportVersions).some(([schema]) => schema === bound.schema_version)
-    || variant && variant[0] !== bound.schema_version) return false;
+    || variant && variant[0] !== bound.schema_version)) return false;
   if (reviews && (inheritance?.branch !== "retained"
     || !inheritance || ["v22_capability_public_v13", "v22_capability_public_v14"].includes(inheritance.base_ruleset))) return false;
-  if (bound.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3") !== reviews) return false;
+  if (reviewsSource !== reviews) return false;
   if (inheritance) {
     if (bound.mode !== "acquisition"
-      || (Object.hasOwn(bound, "execution_type") && (!reviews || bound.execution_type !== "public_reassessment"))
+      || (Object.hasOwn(bound, "execution_type") && ((!reviews && !v23) || bound.execution_type !== "public_reassessment"))
       || instant(inheritance.confirmed_at) > instant(bound.evaluated_at)
       || (inheritance.branch === "needs_confirmation"
         && (inheritance.operating_model === "retained" || inheritance.visits === "retained"))) return false;
@@ -126,13 +133,26 @@ export function validateCapabilityReport(value: unknown): CapabilityValidation {
     if (!structure(value)) return invalid;
     if (!manifestValid(value.input_manifest)) return invalid;
     const inheritance = value.input_manifest.identity_inheritance;
-    const reviews = value.input_manifest.ruleset_version === "v22_capability_public_v22";
-    if (Boolean(inheritance) !== ["2.2.16", "2.2.17"].includes(value.schema_version)
-      || (value.schema_version === "2.2.17") !== reviews) return invalid;
+    const v23 = value.input_manifest.ruleset_version === CUSTOMER_REPORT_RULESET;
+    const reviews = value.input_manifest.ruleset_version === "v22_capability_public_v22"
+      || (v23 && value.input_manifest.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3"));
+    if ((value.schema_version === CUSTOMER_REPORT_SCHEMA) !== v23
+      || (!v23 && (Boolean(inheritance) !== ["2.2.16", "2.2.17"].includes(value.schema_version)
+       || (value.schema_version === "2.2.17") !== reviews))) return invalid;
+    if (value.contact_checks?.some(check =>
+      Object.hasOwn(check, "not_checked_reason") !== (v23 && check.status === "not_checked")
+      || (Object.hasOwn(check, "not_checked_reason") && !check.not_checked_reason))) return invalid;
+    if (value.keyword_visibility?.rows.some(row =>
+      (["maps","organic","local_pack"] as const).some(channel => {
+        const position = row[channel];
+        return Object.hasOwn(position, "unread_results_at_least") && (
+          !v23 || channel === "maps" || !position.unread_results_at_least);
+      }))) return invalid;
     if (value.gbp_comparison && (value.gbp_comparison.schema_version === "gbp_comparison_v2") !== reviews) return invalid;
     const m = manifestLayout(value.input_manifest);
-    const r: CapabilityReport = inheritance
-      ? {...value, input_manifest: m, schema_version: inheritanceVariants[inheritance.base_ruleset][1]} : value;
+    const base = value.input_manifest.customer_report_base_ruleset ?? inheritance?.base_ruleset;
+    const r: CapabilityReport = base
+      ? {...value, input_manifest: m, schema_version: inheritanceVariants[base][1]} : value;
     const v20 = m.ruleset_version === "v22_capability_public_v20";
     if (v20 !== (r.schema_version === "2.2.15") || (v20 ? !actionAdviceValid(r) : Object.hasOwn(r,"action_advice"))) return invalid;
     const localEntity = v20 || m.ruleset_version === "v22_capability_public_v18";
@@ -226,11 +246,11 @@ export function validateDeliveryRevision(value: unknown, report: CapabilityRepor
   try {
     if (!validateCapabilityReport(report).ok || !revisionStructure(value)) return false;
     const v3=value.schema_version === "v22_delivery_revision_v3";
-    if(v3 !== (["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17"].includes(report.schema_version)))return false;
+    if(v3 !== (["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18"].includes(report.schema_version)))return false;
     if(v3 && !candidateSelectionValid(report,value))return false;
     if (!v3 && Object.hasOwn(value,"technical_omission_confirmation"))return false;
     if (v3 || value.schema_version === "v22_delivery_revision_v2") {
-      if(!["2.2.5", "2.2.6", "2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17"].includes(report.schema_version) || !value.client_action_ids || !unique(value.client_action_ids)
+      if(!["2.2.5", "2.2.6", "2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18"].includes(report.schema_version) || !value.client_action_ids || !unique(value.client_action_ids)
         || !value.client_action_ids.every(id=>value.actions.some(a=>a.id===id))) return false;
     } else if(Object.hasOwn(value,"client_action_ids")) return false;
     const constraints = deliveryOrderConstraints(report);

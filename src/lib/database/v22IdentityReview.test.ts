@@ -1,5 +1,6 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import {PGlite} from '@electric-sql/pglite';
-import {readFile,readdir} from 'node:fs/promises';
+import {readdir} from 'node:fs/promises';
 import {beforeAll,afterAll,describe,it,expect} from 'vitest';
 import sample from '../identity-review/fixtures/synthetic.json';
 import {canonicalDigest,canonicalJsonText} from '../verified-analysis-v22/digest';
@@ -19,7 +20,7 @@ async function commit(){return rpc('commit_v22_public_reassessment',[owner,caseI
 describe.sequential('identity review database boundary',()=>{
  beforeAll(async()=>{
   db=new PGlite();await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-  for(const name of (await readdir('supabase/migrations')).sort())await db.exec(await readFile('supabase/migrations/'+name,'utf8'));
+  for(const name of (await readdir('supabase/migrations')).sort())await db.exec(await readFixtureMigration(`supabase/migrations/${name}`));
   await db.exec('begin');
   await db.query('insert into public.users(id,clerk_user_id,email) values($1,$2,$3)',[owner,'identity-review','identity@example.invalid']);
   const q=sample.request;

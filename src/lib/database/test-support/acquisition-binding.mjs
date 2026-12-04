@@ -1,4 +1,5 @@
 // Local test support only: real full-chain PostgreSQL, no provider or production IO.
+import {readFixtureMigration} from "./read-fixture-migration.mjs";
 import {PGlite} from '@electric-sql/pglite';
 import {readFile,readdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
@@ -9,7 +10,7 @@ export async function database(includeFix=true,through){
  const db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role bypassrls;');
  for(const file of (await readdir('supabase/migrations')).sort()){
   if(through && file>through)break;
-  if(includeFix||(file!==fix&&file!=='20261117100000_add_gbp_comparison_v15.sql'&&file!=='20261117110000_add_landing_comparison_v16.sql'&&file<'20261117120000'))await db.exec(await readFile('supabase/migrations/'+file,'utf8'));
+  if(includeFix||(file!==fix&&file!=='20261117100000_add_gbp_comparison_v15.sql'&&file!=='20261117110000_add_landing_comparison_v16.sql'&&file<'20261117120000'))await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
  }
  return db;
 }

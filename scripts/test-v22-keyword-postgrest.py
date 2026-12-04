@@ -82,6 +82,9 @@ def main():
     for file in sorted((ROOT / "supabase/migrations").glob("*.sql")):
         if file.name != FIX:
             sql(file.read_text())
+        if file.name == "20261123100000_pin_preflight_gbp_branch.sql":
+            acl = ROOT / "src/lib/database/test-support/acquisition-binding-production-acl.sql"
+            sql(acl.read_text())
     market = dict(display_name="Austin, TX", country_code="US", region="TX", city="Austin", postal_code=None, latitude=None, longitude=None)
     identity = dict(business_name="Local test", site_url="https://example.com/", normalized_domain="example.com", operating_model="storefront", primary_location=market, public_gbp_url=None)
     queries = ["plumber Austin", "best plumber Austin", "plumber near me"]

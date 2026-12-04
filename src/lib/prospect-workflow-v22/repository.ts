@@ -17,6 +17,7 @@ export interface ProspectWorkflowRepository {
     branch?:{confirmationId:string;publicGbpUrl:string|null};
     keywords?:{queries:string[];planningRevision:number;scope:KeywordScope};
   }): Promise<ProspectWorkflowReservation>;
+  hasReservation?(userId:string,caseId:string,workflowId:string,discoveryJobId:string):Promise<boolean>;
   canResumeLegacy?(userId:string,caseId:string,workflowId:string):Promise<boolean>;
   ownsDiscovery(userId: string, discoveryJobId: string): Promise<boolean>;
 }
@@ -74,6 +75,11 @@ export class SupabaseProspectWorkflowRepository implements ProspectWorkflowRepos
       throw new ProspectWorkflowPersistenceError(code);
     }
     return parsed;
+  }
+
+  async hasReservation(userId:string,caseId:string,workflowId:string,discoveryJobId:string) {
+    const saved = await this.recover(userId,workflowId);
+    return saved?.case_id === caseId && saved.discovery_job_id === discoveryJobId;
   }
 
   async canResumeLegacy(userId:string,caseId:string,workflowId:string):Promise<boolean>{

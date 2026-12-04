@@ -1,6 +1,7 @@
+import {readFixtureMigration} from "../../src/lib/database/test-support/read-fixture-migration.mjs";
 /** Test-only local database. Never imported by application code or routes. */
 import {randomUUID} from "node:crypto";
-import {readdir,readFile} from "node:fs/promises";
+import {readdir} from "node:fs/promises";
 import {PGlite} from "@electric-sql/pglite";
 import {createClient} from "@supabase/supabase-js";
 import zero from "../../src/lib/report-capability/contracts/fixtures/acquisition-0.json";
@@ -35,7 +36,7 @@ export async function createCapabilityDatabaseJourney(actionCount:0|1, prepared?
     else {
     await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
     const migrations=(await readdir("supabase/migrations")).filter(n=>n.endsWith(".sql")).sort();
-    for(const file of migrations)await db.exec(await readFile(`supabase/migrations/${file}`,"utf8"));
+    for(const file of migrations)await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
     const raw=structuredClone(actionCount?one:zero),m=raw.input_manifest;
     const owner=randomUUID(),caseId=randomUUID(),job=randomUUID(),workflow=randomUUID(),discovery=randomUUID();
     const fetched=new Date(Date.now()-86400000).toISOString(),evaluated=new Date(Date.now()-1000).toISOString(),expires=new Date(Date.now()+86400000).toISOString();

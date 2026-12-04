@@ -1,3 +1,4 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import { PGlite } from '@electric-sql/pglite';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ it.skipIf(!fixtureDir)('stores the exact Fresno v18 report from the rejected per
   try {
     await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
     for (const file of (await readdir('supabase/migrations')).filter(name => name.endsWith('.sql')).sort()) {
-      await db.exec(await readFile(join('supabase/migrations', file), 'utf8'));
+      await db.exec(await readFixtureMigration(join('supabase/migrations', file)));
     }
 
     await db.query(

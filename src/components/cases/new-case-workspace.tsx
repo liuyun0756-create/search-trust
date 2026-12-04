@@ -590,6 +590,8 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false}:{
       } else if (safe.code === "INSUFFICIENT_CREDITS") {
         setCreditBalance(0);
         setDraft((current) => reduceWorkspaceState(current, { type: "PROSPECT_START_REJECTED" }));
+      } else if (safe.code === "SERPAPI_QUOTA_INSUFFICIENT" || safe.code === "SERPAPI_QUOTA_UNAVAILABLE") {
+        setDraft((current) => reduceWorkspaceState(current, { type: "PROSPECT_START_REJECTED" }));
       } else {
         setDraft((current) => reduceWorkspaceState(current, { type: "DISCOVERY_REQUEST_FAILED", ...safe }));
       }

@@ -1,3 +1,4 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import candidateSample from "../report-capability/fixtures/candidates/five.json";
 import candidateDependent from "../report-capability/fixtures/candidates/dependencies.json";
 import type {CapabilityReport} from "../report-capability/generated/types";
@@ -138,7 +139,7 @@ describe.sequential("P1 isolated capability persistence", () => {
   beforeAll(async () => {
     db = new PGlite();
     await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
-    for (const file of (await readdir("supabase/migrations")).sort()) await db.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
+    for (const file of (await readdir("supabase/migrations")).sort()) await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
   }, 30000);
   afterAll(async () => { await db.close(); });
 

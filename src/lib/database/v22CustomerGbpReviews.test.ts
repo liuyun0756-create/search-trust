@@ -337,7 +337,7 @@ it('restores the baseline when rolling back P1-02 on its own', async () => {
 },30_000);
 
 it('rejects an out-of-order rollback and restores both baselines when rolled back newest first', async () => {
-  const preview = await database();
+  const preview = await database(true, reassessmentMigration);
   const p102 = await database(true, customerReviewsMigration);
   try {
     const [oldRollback, newRollback] = await Promise.all([

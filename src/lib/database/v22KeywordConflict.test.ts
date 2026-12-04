@@ -1,3 +1,4 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import {afterAll,beforeAll,expect,it,vi} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
 import {readFile,readdir} from 'node:fs/promises';
@@ -22,7 +23,7 @@ const call=(revision=1)=>db.query(`select * from public.${target}($1,$2,$3,$4,$5
 
 beforeAll(async()=>{
  db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role bypassrls;');
- for(const file of (await readdir('supabase/migrations')).sort())if(file!==fix)await db.exec(await readFile('supabase/migrations/'+file,'utf8'));
+ for(const file of (await readdir('supabase/migrations')).sort())if(file!==fix)await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
  await db.query("insert into users(id,clerk_user_id,email,credit_balance) values($1,'keyword-conflict','local@example.invalid',3)",[owner]);
  await db.query(`insert into client_cases(id,user_id,site_url,normalized_domain,business_name,business_identity,operating_model,primary_service,target_market)
  values($1,$2,$3,$4,$5,$6::jsonb,'storefront','Plumbing',$7::jsonb)`,[caseId,owner,identity.site_url,identity.normalized_domain,identity.business_name,JSON.stringify(identity),JSON.stringify(market)]);

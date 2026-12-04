@@ -11,6 +11,7 @@ const IDEMPOTENCY = /^[A-Za-z0-9._:-]{8,200}$/;
 
 interface Dependencies {
   keywordsEnabled?():boolean;
+  checkSearchAllowance?(body:unknown): Promise<"available"|"insufficient"|"unavailable">;
   getCurrentUser(): Promise<{ userId: string } | null>;
   createRepository(): ProspectWorkflowRepository;
   submitDiscovery(request: NextRequest): Promise<Response>;
@@ -59,6 +60,21 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
         return error("TARGET_KEYWORDS_REQUIRED","Confirm and save 3–5 target keywords before starting. No credit has been reserved.",409);
       const branchId=request.headers.get(branchConfirmationHeader);
       if (branchId!==null && !isUuid(branchId)) return error("GBP_BRANCH_INVALID", "The saved branch could not be verified.", 400);
+      if (dependencies.checkSearchAllowance) {
+        let allowance: Awaited<ReturnType<NonNullable<Dependencies["checkSearchAllowance"]>>>;
+        try {
+          allowance = await repo.hasReservation?.(user.userId,caseId,workflowId,discoveryJobId)
+            ? "available" : await dependencies.checkSearchAllowance(parsed.value);
+        } catch {
+          allowance = "unavailable";
+        }
+        if (allowance === "insufficient") {
+          return error("SERPAPI_QUOTA_INSUFFICIENT", "There is not enough search allowance to complete this report. No credit was used.", 409);
+        }
+        if (allowance === "unavailable") {
+          return error("SERPAPI_QUOTA_UNAVAILABLE", "The search allowance could not be checked. No credit was used. Try again later.", 503);
+        }
+      }
       let reservation;
       try {
         reservation = await repo.reserve({

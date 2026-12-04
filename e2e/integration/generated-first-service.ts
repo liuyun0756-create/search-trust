@@ -1,7 +1,8 @@
+import {readFixtureMigration} from "../../src/lib/database/test-support/read-fixture-migration.mjs";
 /** Test-only Python → actual SQL → client delivery bridge. No network listener. */
 import {spawn} from "node:child_process";
 import {randomUUID} from "node:crypto";
-import {readdir,readFile} from "node:fs/promises";
+import {readdir} from "node:fs/promises";
 import {createInterface} from "node:readline";
 import {backendRuntime} from "./backend-runtime";
 import {PGlite} from "@electric-sql/pglite";
@@ -59,7 +60,7 @@ export async function createGeneratedFirstServiceJourney(clean:boolean,loseCompl
   try{
     await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
     const migrations=(await readdir("supabase/migrations")).filter(n=>n.endsWith(".sql")).sort();
-    for(const file of migrations)await db.exec(await readFile(`supabase/migrations/${file}`,"utf8"));
+    for(const file of migrations)await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
     send({clean,lose_completion:loseCompletion});
     const seed=await next();if(seed.kind!=="seed")throw Error("Missing source seed");
     await seedDatabase(db,seed);send({kind:"ready"});

@@ -1,5 +1,6 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import {PGlite} from '@electric-sql/pglite';
-import {readFile,readdir} from 'node:fs/promises';
+import {readdir} from 'node:fs/promises';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import original from '../report-capability/fixtures/keywords-v14/bound.json';
@@ -36,7 +37,7 @@ function freshFixture(){
 describe.sequential('v14 keyword visibility SQL boundary',()=>{
  beforeAll(async()=>{
   db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role bypassrls;');
-  for(const name of (await readdir('supabase/migrations')).sort())await db.exec(await readFile('supabase/migrations/'+name,'utf8'));
+  for(const name of (await readdir('supabase/migrations')).sort())await db.exec(await readFixtureMigration(`supabase/migrations/${name}`));
   ({bound,report}=freshFixture());const m=bound.manifest,q=bound.request;
   const owner=m.user_id,caseId=m.case_id,job=m.job_id,identity=q.business_identity;
   await db.query('insert into users(id,clerk_user_id,email,credit_balance) values($1,$2,$3,1)',[owner,'keyword-synthetic','keyword@example.invalid']);

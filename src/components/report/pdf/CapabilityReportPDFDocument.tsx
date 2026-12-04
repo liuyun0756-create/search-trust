@@ -56,6 +56,38 @@ export function CapabilityReportPDFDocument({ delivery, branding }: { delivery: 
   const keywords=d.keywordVisibility ? clientKeywordVisibility(d.keywordVisibility) : undefined;
   const brand = branding?.enabled ? branding : undefined;
   if (brand?.agencyLogoData && (brand.agencyLogoData.length > 1_500_000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/i.test(brand.agencyLogoData))) throw new Error("CAPABILITY_PDF_LOGO_INVALID");
+  if (d.customerOverview) {
+    const overview = d.customerOverview;
+    checkText(overview);
+    checkText([brand?.agencyName, brand?.footerNote]);
+    return <Document title={clean(overview.title)} author={clean(brand?.agencyName || "SearchTrust")}>
+      <Page size="A4" style={styles.page} wrap>
+        {brand?.agencyLogoData ? <Image src={brand.agencyLogoData} style={styles.logo}/> : null}
+        <Copy style={styles.heading}>{overview.title}</Copy>
+        {overview.issues.length > 0 && <View>
+          <Copy style={styles.section}>Priority issues</Copy>
+          {overview.issues.map(issue => <View key={issue.title} style={styles.card} wrap={false}>
+            <Copy style={styles.title}>{issue.title}</Copy>
+            <Copy>{issue.problem}</Copy><Copy>{issue.importance}</Copy><Copy>{issue.remedy}</Copy>
+          </View>)}
+        </View>}
+        {overview.comparison && <View>
+          <Copy style={styles.section}>Business comparison</Copy>
+          {[{label:"Measure", values:overview.comparison.businesses}, ...overview.comparison.rows].map(row =>
+            <View key={row.label} wrap={false} style={{flexDirection:"row", borderBottomWidth:0.5, borderBottomColor:"#DDE6DB"}}>
+              <Text style={{flex:1, padding:4, fontFamily:"CapabilitySansBold"}}>{clean(row.label)}</Text>
+              {row.values.map((value, index) => <Text key={index} style={{flex:1, padding:4}}>{clean(value)}</Text>)}
+            </View>
+          )}
+        </View>}
+        {overview.nextSteps.length > 0 && <View>
+          <Copy style={styles.section}>Next steps</Copy>
+          {overview.nextSteps.map(step => <Copy key={step}>{step}</Copy>)}
+        </View>}
+        <Footer delivery={delivery} note={brand?.footerNote}/>
+      </Page>
+    </Document>;
+  }
   checkText(delivery);
   checkText([brand?.agencyName, brand?.clientName, brand?.footerNote]);
   const evidence = new Map(d.evidence.map((item) => [item.id, item]));

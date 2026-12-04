@@ -1,3 +1,4 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
@@ -1024,7 +1025,7 @@ describe.sequential("SearchTrust v2.2 Supabase migration", () => {
     await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
 
     for (const filename of (await readdir(migrationDirectory)).sort()) {
-      const migration = await readFile(path.join(migrationDirectory, filename), "utf8");
+      const migration = await readFixtureMigration(path.join(migrationDirectory, filename));
       await db.exec(migration);
     }
   }, 30_000);
