@@ -122,6 +122,36 @@ export function createPreflightProxy(overrides: Partial<ProxyDependencies> = {})
   };
 }
 
+type SearchAllowance = "available" | "insufficient" | "unavailable";
+
+/** Called by the authenticated BFF before creating a billable workflow. */
+export function createProspectSearchAllowanceProxy(overrides: Partial<ProxyDependencies> = {}) {
+  const deps = {...defaults,...overrides};
+  return async (body: unknown): Promise<SearchAllowance> => {
+    const config = deps.getConfig();
+    if (!config) return "unavailable";
+    try {
+      const response = await deps.fetcher(`${config.baseUrl}/api/v2/competitors/prospect-search-allowance`,{
+        method:"POST", body:JSON.stringify(body), cache:"no-store", redirect:"error",
+        signal:AbortSignal.timeout(Math.min(deps.timeoutMs, 6_000)),
+        headers:{"content-type":"application/json",authorization:`Bearer ${config.token}`},
+      });
+      if (response.status === 204) return "available";
+      const payload: unknown = await response.json().catch(() => null);
+      if (!payload || typeof payload !== "object" || !("detail" in payload)) return "unavailable";
+      const detail = payload.detail;
+      if (response.status === 409 && detail && typeof detail === "object" && "code" in detail
+          && detail.code === "SERPAPI_QUOTA_INSUFFICIENT") return "insufficient";
+      // On the frontend-first rollout only, the prior backend has no quota route.
+      // The new route itself never returns 404.
+      if (response.status === 404 && detail === "Not Found") return "available";
+      return "unavailable";
+    } catch {
+      return "unavailable";
+    }
+  };
+}
+
 export function createDiscoverySubmitProxy(overrides: Partial<ProxyDependencies> = {}) {
   const deps = { ...defaults, ...overrides };
   return async function POST(request: NextRequest) {

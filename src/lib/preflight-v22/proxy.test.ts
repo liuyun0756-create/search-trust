@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { createDiscoveryStatusProxy, createDiscoverySubmitProxy, createPreflightProxy } from "./proxy";
+import { createDiscoveryStatusProxy, createDiscoverySubmitProxy, createPreflightProxy, createProspectSearchAllowanceProxy } from "./proxy";
 
 const uuid = "11111111-1111-4111-8111-111111111111";
 const market = { display_name: "Austin, TX, US", country_code: "US", region: "TX", city: "Austin", postal_code: null, latitude: null, longitude: null };
@@ -75,4 +75,18 @@ describe("v2.2 same-origin proxy", () => {
     expect(JSON.stringify(payload)).not.toContain("server-secret");
     expect(JSON.stringify(payload)).not.toContain("trace");
   });
+});
+
+it.each([
+  [204,null,"available"],
+  [409,{detail:{code:"SERPAPI_QUOTA_INSUFFICIENT"}},"insufficient"],
+  [503,{detail:{code:"SERPAPI_QUOTA_UNAVAILABLE"}},"unavailable"],
+  [404,{detail:"Not Found"},"available"],
+  [404,{detail:"Service misconfigured"},"unavailable"],
+] as const)("handles quota response %s without forwarding secrets or following redirects", async (status, payload, expected) => {
+  const fetcher = vi.fn<typeof fetch>(async () => payload ? Response.json(payload,{status}) : new Response(null,{status}));
+  const quota = createProspectSearchAllowanceProxy(dependencies(fetcher));
+  expect(await quota({queries:["plumber","emergency plumber","local plumber"]})).toBe(expected);
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith("https://internal.example/api/v2/competitors/prospect-search-allowance",
+    expect.objectContaining({redirect:"error",headers:expect.objectContaining({authorization:"Bearer server-secret"})}));
 });

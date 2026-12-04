@@ -149,6 +149,23 @@ const CONTACT_COMPONENTS: Record<string,string> = {
   remaining_address_components:"other address parts",
 };
 export function contactCheckLabel(check: NonNullable<CapabilityReport["contact_checks"]>[number]): string {
+  if (check.not_checked_reason) {
+    const reason = {
+      operating_model_unresolved: "Confirm how the business serves customers before checking this detail.",
+      operating_location_unresolved: "Confirm whether customers can visit before checking the address.",
+      identity_unresolved: "Confirm the business profile before comparing this detail.",
+      site_content_not_checked: "The website content could not be read for this check.",
+      public_profile_field_not_readable: "This detail could not be read from the business profile.",
+      field_not_observed: "This detail was not found in the website content checked.",
+      source_missing: "One of the sources needed for this comparison was unavailable.",
+      source_ineligible: "A source could not be verified for this comparison.",
+      comparison_time_gap: "The website and profile were checked too far apart to compare.",
+      comparator_unsupported: "The published information could not be compared on the same basis.",
+      hours_not_comparable: "The published hours could not be matched day by day.",
+      conflicting_hours_sources: "The checked website pages show conflicting opening hours.",
+    }[check.not_checked_reason];
+    return `${CONTACT_FIELDS[check.field]} · ${reason}`;
+  }
   if (check.field === "opening_hours") {
     const result = {match:"Published hours match for all seven days", partial_match:"Published hours match for the compared days",
       mismatch:"The published hours on the two channels differ. Please check both channels", none:"Published hours could not be compared"}[check.result];

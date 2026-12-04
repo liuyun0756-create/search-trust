@@ -117,3 +117,39 @@ describe('confirmed target keyword reservation gate',()=>{
   expect(repo.reserve.mock.calls[0][0]).not.toHaveProperty('keywords');
  });
 });
+
+
+describe("search allowance before any Prospect charge", () => {
+  it.each(["insufficient", "unavailable"] as const)("does not reserve or launch when quota is %s", async allowance => {
+    const repository = {reserve:vi.fn(),ownsDiscovery:vi.fn(),hasReservation:vi.fn(async()=>false)};
+    const submit = vi.fn();
+    const checkSearchAllowance = vi.fn(async()=>allowance);
+    const response = await createProspectWorkflowHandlers({
+      ...dependencies(repository,submit),checkSearchAllowance,
+    }).POST(request(),{params:Promise.resolve({id:caseId})});
+    expect(response.status).toBe(allowance === "insufficient" ? 409 : 503);
+    expect(await response.json()).toMatchObject({
+      error:{code:allowance === "insufficient" ? "SERPAPI_QUOTA_INSUFFICIENT" : "SERPAPI_QUOTA_UNAVAILABLE"},
+    });
+    expect(checkSearchAllowance).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({queries:requestBody.queries}));
+    expect(repository.reserve).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("checks a new reservation before it charges and preserves the existing idempotent workflow", async () => {
+    const reserve = vi.fn(async () => ({
+      workflow_id:workflowId,discovery_job_id:discoveryJobId,charge_state:"reserved" as const,
+      created:true,idempotent:false,credit_balance:4,
+    }));
+    const checkSearchAllowance = vi.fn(async()=>"available" as const);
+    const hasReservation = vi.fn(async()=>false);
+    const handlers = createProspectWorkflowHandlers({
+      ...dependencies({reserve,ownsDiscovery:vi.fn(),hasReservation}),checkSearchAllowance,
+    });
+    expect((await handlers.POST(request(),{params:Promise.resolve({id:caseId})})).status).toBe(202);
+    expect(checkSearchAllowance.mock.invocationCallOrder[0]).toBeLessThan(reserve.mock.invocationCallOrder[0]);
+    hasReservation.mockResolvedValue(true);
+    expect((await handlers.POST(request(),{params:Promise.resolve({id:caseId})})).status).toBe(202);
+    expect(checkSearchAllowance).toHaveBeenCalledTimes(1);
+  });
+});

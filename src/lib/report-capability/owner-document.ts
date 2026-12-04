@@ -1,3 +1,4 @@
+import { CUSTOMER_REPORT_SCHEMA } from "./customer-report-version";
 import { editableVisibility } from "./action-visibility";
 import { projectCapabilityReport } from "./projection";
 import type { CapabilityRepository } from "./repository";
@@ -17,14 +18,16 @@ export async function loadCapabilityOwnerDocument(
   const revision = await repository.loadRevision(userId, caseId, report);
   const identity = clientView ? undefined : await repository.loadSavedIdentity(report);
   const approved = clientView && revision?.status === "approved" ? revision : null;
+  const compactCustomer = clientView && report.schema_version === CUSTOMER_REPORT_SCHEMA;
   return {
-    document: projectCapabilityReport(report, approved?.content, !!approved),
+    compactCustomer,
+    document: projectCapabilityReport(report, approved?.content, !!approved || compactCustomer),
     identityStatus: report.report_type === "prospect" && !clientView
       ? identityStatusRows(identity, report.input_manifest.identity_inheritance ?? undefined) : undefined,
-    observationWarnings: observationWarnings(report),
+    observationWarnings: compactCustomer ? [] : observationWarnings(report),
     version: report.version,
     identityReviewAvailable: supportsIdentityReview(report.report_type, report.input_manifest.ruleset_version, report.schema_version),
-    allowUnconfirmedMode: report.schema_version === inheritedIdentityReportVersions.v22_capability_public_v22[1],
+    allowUnconfirmedMode: report.schema_version === inheritedIdentityReportVersions.v22_capability_public_v22[1] || report.schema_version === CUSTOMER_REPORT_SCHEMA,
     identityInheritance: report.input_manifest.identity_inheritance ?? undefined,
     generatedAt: report.generated_at,
     approvedRevision: approved?.revision ?? null,
@@ -33,7 +36,7 @@ export async function loadCapabilityOwnerDocument(
     pendingDraft: revision?.status === "draft",
     deliveryRevision: revision?.revision ?? 0,
     deliveryStatus: revision?.status ?? "original",
-    candidateReport: ["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17"].includes(report.schema_version) ? report : undefined,
+    candidateReport: ["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18"].includes(report.schema_version) ? report : undefined,
     orderConstraints: deliveryOrderConstraints(report),
     editable: revision ? editableVisibility(report,{ ...revision.content, expected_revision: revision.revision }) : initialCapabilityRevision(report),
   };

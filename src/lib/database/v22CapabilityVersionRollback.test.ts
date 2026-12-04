@@ -1,0 +1,50 @@
+import {readFile} from "node:fs/promises";
+import {expect, it} from "vitest";
+import {database} from "./test-support/acquisition-binding.mjs";
+
+const releases = [
+  "20261204100000_add_customer_capability_report_v23.sql",
+  "20261125100000_enable_v22_identity_reassessment.sql",
+  "20261124100000_bind_customer_gbp_reviews_v22.sql",
+  "20261123100000_pin_preflight_gbp_branch.sql",
+];
+
+type Database = Awaited<ReturnType<typeof database>>;
+
+async function functionState(db: Database) {
+  return (await db.query(`
+    select oid::regprocedure::text as signature, md5(prosrc) as body_md5,
+      md5(pg_get_functiondef(oid)) as definition_md5, proacl::text as acl
+    from pg_proc where pronamespace='public'::regnamespace and prokind='f'
+    order by signature
+  `)).rows;
+}
+
+async function rejectRollback(db: Database, rollback: string, error: string) {
+  const before = await functionState(db);
+  await expect(db.exec(rollback)).rejects.toThrow(error);
+  await db.exec("rollback");
+  expect(await functionState(db)).toEqual(before);
+}
+
+it("requires rollback in descending version order and restores each function and ACL", async () => {
+  const db = await database();
+  try {
+    const [v23, v22, p102] = await Promise.all(releases.slice(0, 3)
+      .map(file => readFile(`supabase/rollbacks/${file}`, "utf8")));
+    await rejectRollback(db, v22, "V22_REASSESSMENT_BASELINE_MISMATCH");
+    await rejectRollback(db, p102, "P102_BASELINE_MISMATCH");
+    for (const [index, rollback] of [v23, v22, p102].entries()) {
+      await db.exec(rollback);
+      const comparison = await database(true, releases[index + 1]);
+      try {
+        expect(await functionState(db)).toEqual(await functionState(comparison));
+      } finally {
+        await comparison.close();
+      }
+      if (index === 0) await rejectRollback(db, p102, "P102_BASELINE_MISMATCH");
+    }
+  } finally {
+    await db.close();
+  }
+}, 30_000);

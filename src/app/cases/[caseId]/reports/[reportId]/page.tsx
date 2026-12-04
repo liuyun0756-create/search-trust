@@ -73,6 +73,9 @@ export default async function ReportV22Page({
     const implementationVersions = isImplementationRecordsEnabled()
       ? await new ImplementationRepository(client).approvedVersions(user.userId, caseId, reportId) : [];
     const implementationRevision = uuid(query.implementationRevision) ? query.implementationRevision : implementationVersions[0]?.id;
+    if (capability.compactCustomer) return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+      <CapabilityReportDocument document={capability.document}/>
+    </main>;
     return <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
       <div className="mx-auto mb-6 max-w-4xl space-y-4">
         <Link href={`/cases/${encodeURIComponent(caseId)}/connections`} className="text-sm font-medium underline underline-offset-4">Evidence &amp; connections</Link>
@@ -81,9 +84,9 @@ export default async function ReportV22Page({
         </p>
         {capability.pendingDraft ? <p className="text-sm">A delivery draft is awaiting approval. The system report below retains the original findings and recommendations.</p> : null}
         {capability.observationWarnings.map((warning, index) => <p key={index} role="note" className="rounded-xl border border-[#e0c786] bg-[#fff8e6] p-4 text-sm leading-6 text-[#70541f]">{warning}</p>)}
-        {capability.hasApproved ? <nav aria-label="Report reading view" className="flex flex-wrap gap-4 text-sm">
+        {capability.hasApproved || capability.document.customerOverview ? <nav aria-label="Report reading view" className="flex flex-wrap gap-4 text-sm">
           <Link href={base} aria-current={!capability.approvedRevision ? "page" : undefined} className="underline underline-offset-4">System report</Link>
-          <Link href={`${base}?view=client`} aria-current={capability.approvedRevision ? "page" : undefined} className="underline underline-offset-4">Approved client report</Link>
+          <Link href={`${base}?view=client`} aria-current={capability.approvedRevision ? "page" : undefined} className="underline underline-offset-4">{capability.hasApproved ? "Approved client report" : "Client preview"}</Link>
         </nav> : null}
       </div>
       {capability.identityStatus ? <div className="mx-auto mb-6 max-w-4xl">

@@ -1,3 +1,4 @@
+import {CustomerReportOverview} from "./CustomerReportOverview";
 import {ActionAdviceSection} from "./ActionAdviceSection";
 import {LocalEntityCoverageSection} from "./LocalEntityCoverageSection";
 import {PossibleReasonsSection} from "./PossibleReasonsSection";
@@ -9,6 +10,11 @@ import type { CapabilityReadingDocument as Document } from "@/lib/report-capabil
 import { evidenceFieldLabel, evidenceValue, readerLimits, readerLimitDetails, readerTarget, readerDate, readerScope, evidenceSourceLabel, evidenceScopes, findingLabels, readerFinding, contactCheckLabel } from "@/lib/report-capability/reader-copy";
 
 export function CapabilityReportDocument({ document, technicalDetails = false }: { document: Document; technicalDetails?: boolean }) {
+  if (!technicalDetails && document.customerOverview) return <CustomerReportOverview overview={document.customerOverview}/>;
+  const modernAdvisor = technicalDetails && !!document.customerOverview;
+  const uniqueEvidence = (evidence: Document["evidence"]) => modernAdvisor
+    ? [...new Map(evidence.map(row => [JSON.stringify([row.source_kind, row.object, row.field_path, row.value, row.unit, row.observed_at]), row])).values()]
+    : evidence;
   const actions=technicalDetails ? document.actions : clientActions(document.actions);
   const target = (value: string) => technicalDetails ? value : readerTarget(value);
   const limitDetails = readerLimitDetails(document.limitations);
@@ -34,15 +40,21 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
       <p className="mt-2 break-words">{copy.judgment}</p>
       <p className="mt-2 break-words text-sm">{copy.impact_path}</p>
       <p className="mt-3 break-words text-sm">{technicalDetails ? finding.comparison_scope : readerScope(finding.comparison_scope)} · {technicalDetails ? finding.observed_at : readerDate(finding.observed_at)}</p>
-      <dl className="mt-4 space-y-2 text-sm">{document.evidence.filter((e) => finding.evidence_ids.includes(e.id)).map((e) => <div key={e.id}>
+      <dl className="mt-4 space-y-2 text-sm">{uniqueEvidence(document.evidence.filter((e) => finding.evidence_ids.includes(e.id))).map((e) => <div key={e.id}>
         <dt className="break-all font-semibold">{!technicalDetails ? `${evidenceSourceLabel(e.source_kind)} · ` : ""}{evidenceFieldLabel(e.field_path)} · {e.object}</dt><dd className="break-words">{evidenceValue(e.value)}{e.unit ? ` ${e.unit}` : ""} · {technicalDetails ? e.observed_at : readerDate(e.observed_at)}</dd>
       </div>)}</dl>
       {!technicalDetails ? <ul aria-label="Evidence scope" className="mt-2 space-y-1 text-sm">{evidenceScopes(document.evidence.filter(e => finding.evidence_ids.includes(e.id))).map(scope => <li key={scope}>{scope}</li>)}</ul> : null}
-      {technicalDetails ? <details className="mt-4 text-sm"><summary className="cursor-pointer font-medium">Inspect source references</summary>
+      {technicalDetails && !modernAdvisor ? <details className="mt-4 text-sm"><summary className="cursor-pointer font-medium">Inspect source references</summary>
         <dl className="mt-3 space-y-3">{document.evidence.filter(e => finding.evidence_ids.includes(e.id)).map(e => <div key={e.id}><dt className="break-all">{e.object}</dt><dd className="whitespace-pre-wrap break-all font-mono text-xs">{e.field_path}</dd></div>)}</dl>
       </details> : null}
       {finding.limitations.length ? <ul aria-label="Finding limits" className="mt-3 list-inside list-disc space-y-1 text-sm">{readerLimits(finding.limitations).map((item, i) => <li key={i} className="break-words">{item}</li>)}</ul> : null}
     </div>; })}</section>
+    {modernAdvisor && <details className="text-sm">
+      <summary className="cursor-pointer font-medium">Inspect source references</summary>
+      <dl className="mt-3 space-y-3">{uniqueEvidence(document.evidence).map(e => <div key={e.id}>
+        <dt className="break-all">{e.object}</dt><dd className="break-all font-mono text-xs">{e.field_path}</dd>
+      </div>)}</dl>
+    </details>}
     <section aria-label="Action plan" className="space-y-5">
       <h2 className="text-xl font-semibold">{actions.length ? "Action plan" : "No action proposed yet"}</h2>
       {!actions.length ? <p>The available evidence does not support an action. Review the findings and limits before deciding what to investigate next.</p> : null}
