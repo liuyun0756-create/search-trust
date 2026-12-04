@@ -1,7 +1,8 @@
+import {readFixtureMigration} from "../../src/lib/database/test-support/read-fixture-migration.mjs";
 /** Test-only entry → real Python workers → same SQL report → delivery. */
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
-import {readdir,readFile} from 'node:fs/promises';
+import {readdir} from 'node:fs/promises';
 import {backendRuntime} from './backend-runtime';
 import {PGlite} from '@electric-sql/pglite';
 import {seedDatabase,type Seed} from './generated-first-service';
@@ -54,7 +55,7 @@ export async function createFirstServiceFullJourney(clean=false,loss:'none'|'fre
   try{
     await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
     const migrations=(await readdir('supabase/migrations')).filter(f=>f.endsWith('.sql')).sort();
-    for(const file of migrations)await db.exec(await readFile(`supabase/migrations/${file}`,'utf8'));
+    for(const file of migrations)await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
     send({clean,loss});const source=await advance('seed') as Seed;
     await seedDatabase(db,source,true);
     const owner=source.manifest.user_id,caseId=source.manifest.case_id;

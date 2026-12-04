@@ -1,6 +1,7 @@
+import {readFixtureMigration} from "../../src/lib/database/test-support/read-fixture-migration.mjs";
 /** Isolated SQL + real entry repository/handler. No real auth or provider requests. */
 import {randomUUID} from "node:crypto";
-import {readdir,readFile} from "node:fs/promises";
+import {readdir} from "node:fs/promises";
 import {PGlite} from "@electric-sql/pglite";
 import {createClient} from "@supabase/supabase-js";
 import {NextRequest} from "next/server";
@@ -19,7 +20,7 @@ export async function createFirstServiceEntryJourney(prepared?:{db:PGlite;owner:
     if(!prepared){
     await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
     const migrations=(await readdir("supabase/migrations")).filter(n=>n.endsWith(".sql")).sort();
-    for(const file of migrations)await db.exec(await readFile(`supabase/migrations/${file}`,"utf8"));
+    for(const file of migrations)await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
     migrationCount=migrations.length;
     await db.query("insert into users(id,clerk_user_id,email) values($1,$2,$3)",[owner,owner,`${owner}@example.invalid`]);
     await db.query("select register_v22_clerk_user($1,decode(repeat('01',32),'hex'),$2,null)",[owner,`${owner}@example.invalid`]);

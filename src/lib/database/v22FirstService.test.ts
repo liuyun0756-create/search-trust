@@ -1,5 +1,6 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import sample from "../report-capability/contracts/fixtures/first_service-0.json";
@@ -394,7 +395,7 @@ describe.sequential("first service isolated reservation and input binding",()=>{
     expect(await f.balance()).toBe(4);
   });
   beforeAll(async()=>{db=new PGlite();await db.exec("create role anon;create role authenticated;create role service_role bypassrls;");
-    for(const name of (await readdir("supabase/migrations")).sort())await db.exec(await readFile(`supabase/migrations/${name}`,"utf8"));},30000);
+    for(const name of (await readdir("supabase/migrations")).sort())await db.exec(await readFixtureMigration(`supabase/migrations/${name}`));},30000);
   afterAll(async()=>{await db.close();});
 
   it('reserves a service discovery before there is any business version, analysis job or Prospect report',async()=>{

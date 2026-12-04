@@ -1,3 +1,4 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import {PGlite} from '@electric-sql/pglite';
 import {readFile,readdir} from 'node:fs/promises';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -76,7 +77,7 @@ describe.each([17,18,20])('v%i comparison SQL boundary',version=>{
    if(name.startsWith('20261119110000')) for(const row of actionAdviceAudit) {
     expect(await functionState(row.signature)).toEqual({source:row.old,definition:row.old_definition,acl:row.acl});
    }
-   await db.exec(await readFile('supabase/migrations/'+name,'utf8'));
+   await db.exec(await readFixtureMigration(`supabase/migrations/${name}`));
    if(name.startsWith('20261119120000')) gbpNumericFixResult=await functionState('validate_v22_gbp_comparison(jsonb)');
    if(name.startsWith('20261119110000')) for(const row of actionAdviceAudit) {
     v20Results.set(row.signature,await functionState(row.signature));

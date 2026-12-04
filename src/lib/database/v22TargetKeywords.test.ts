@@ -1,5 +1,6 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import {PGlite} from '@electric-sql/pglite';
-import {readFile,readdir} from 'node:fs/promises';
+import {readdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,expect,it} from 'vitest';
 import {canonicalDigest,canonicalJsonText} from '../verified-analysis-v22/digest';
@@ -13,7 +14,7 @@ const save=(rev:number,s:unknown)=>rpc('save_v22_case_planning_settings',[owner,
 async function rpc(name:string,args:unknown[]){return (await db.query<{v:any}>(`select to_jsonb(public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')})) v`,args)).rows[0]?.v;}
 beforeAll(async()=>{
  db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role bypassrls;');
- for(const file of (await readdir('supabase/migrations')).sort())await db.exec(await readFile('supabase/migrations/'+file,'utf8'));
+ for(const file of (await readdir('supabase/migrations')).sort())await db.exec(await readFixtureMigration(`supabase/migrations/${file}`));
  const id=sample.request.business_identity;
  await db.query('insert into users(id,clerk_user_id,email,credit_balance) values($1,$2,$3,10)',[owner,'keywords-phase2','keywords-p2@example.invalid']);
  await db.query(`insert into client_cases(id,user_id,site_url,normalized_domain,business_name,business_identity,operating_model,primary_service,target_market)

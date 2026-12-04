@@ -1,5 +1,6 @@
+import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -8,7 +9,7 @@ let db: PGlite;
 let migrations: string;
 beforeAll(async () => {
   migrations = (await Promise.all((await readdir("supabase/migrations")).filter(f => f.endsWith(".sql")).sort()
-    .map(f => readFile(`supabase/migrations/${f}`, "utf8")))).join("\n");
+    .map(f => readFixtureMigration(`supabase/migrations/${f}`)))).join("\n");
   db = new PGlite();
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
   await db.exec(migrations);
