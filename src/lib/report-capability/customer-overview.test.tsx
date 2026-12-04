@@ -89,7 +89,10 @@ it.runIf(Boolean(process.env.SEARCHTRUST_V23_ART_REPORT))("renders the Art Dougl
   expect(ownerClient.title).toBe("Art Douglas Plumbing Inc · Local SEO report");
   const overview = ownerClient.customerOverview!;
   expect(overview.issues).toHaveLength(1);
+  expect(overview.issues[0].title).toBe("You have fewer reviews than comparable businesses");
   expect(overview.issues[0].problem).toContain("480 total reviews versus 1,883 and 828");
+  expect(overview.nextSteps[0]).toBe("Check when your latest reviews were posted and how often you reply.");
+  expect(overview.nextSteps[0]).not.toBe(overview.issues[0].remedy);
   expect(overview.issues[0].importance).toContain("may be one reason");
   expect(overview.comparison?.rows.find(row => row.label === "Discount offers")?.values)
     .toEqual(["6", "Not found in sample", "Not found in sample", "Not found in sample"]);
@@ -116,11 +119,31 @@ it("uses the approved issues in technical order without padding the list", () =>
   expect(customerOverview(report, []).issues).toEqual([]);
   const issues = customerOverview(report, [{id: "ac_review_market_sample"}, {id: "ac_restore_site_sample"}]).issues;
   expect(issues.map(issue => issue.title)).toEqual([
-    "Fix access to important pages", "Recheck how your business appears in search",
+    "Fix access to important pages", "You have fewer reviews than comparable businesses",
   ]);
   expect(issues[1].problem).toContain("total reviews versus");
   for (const issue of issues) {
     expect(Object.keys(issue)).toEqual(["title", "problem", "importance", "remedy"]);
     expect(issue.importance.match(/[.!?](?=\s|$)/g)).toHaveLength(1);
   }
+});
+
+
+it.each([
+  ["review_count", withoutReviews.report, "You have fewer reviews than comparable businesses", "total reviews versus"],
+  ["rating", withReviews.report, "Your rating is lower than comparable businesses", "stars versus"],
+  ["recent_review_activity", withReviews.report, "Comparable businesses received more reviews recently", "reviews in the last 90 days versus"],
+] as const)("ties the priority title and evidence to %s", (metric, payload, title, problem) => {
+  const checked = validateCapabilityReport(payload);
+  if (!checked.ok) throw new Error(checked.code);
+  const {report} = checked;
+  const reasons = report.possible_reasons!;
+  const item = reasons.items.find(reason => reason.metric === metric);
+  if (!item) throw new Error(`Fixture has no ${metric} comparison`);
+  const overview = customerOverview({...report, possible_reasons:{...reasons, items:[item]}},
+    [{id: "ac_review_market_sample"}]);
+  expect(overview.issues).toHaveLength(1);
+  expect(overview.issues[0]).toMatchObject({title, problem: expect.stringContaining(problem)});
+  expect(overview.nextSteps[0]).not.toBe(overview.issues[0].remedy);
+  expect(JSON.stringify(overview)).not.toMatch(internalOperations);
 });

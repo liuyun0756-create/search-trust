@@ -26,10 +26,13 @@ const list = new Intl.ListFormat("en-US");
 function reviewDifference(report: CapabilityReport) {
   const comparison = report.gbp_comparison;
   if (!comparison) return null;
-  for (const [reasonMetric, observedMetric, label] of [
-    ["review_count", "review_count", "total reviews"],
-    ["rating", "rating", "stars"],
-    ["recent_review_activity", "reviews_90d", "reviews in the last 90 days"],
+  for (const [reasonMetric, observedMetric, label, title, nextStep] of [
+    ["review_count", "review_count", "total reviews", "You have fewer reviews than comparable businesses",
+      "Check when your latest reviews were posted and how often you reply."],
+    ["rating", "rating", "stars", "Your rating is lower than comparable businesses",
+      "Read recent reviews to identify feedback that comes up repeatedly."],
+    ["recent_review_activity", "reviews_90d", "reviews in the last 90 days", "Comparable businesses received more reviews recently",
+      "Check how often new reviews arrive and how consistently you reply."],
   ] as const) {
     const reason = report.possible_reasons?.items.find(item => item.metric === reasonMetric);
     if (!reason || reason.competitor_indices.length < 2) continue;
@@ -37,23 +40,30 @@ function reviewDifference(report: CapabilityReport) {
     if (values.some(value => value?.status !== "observed" || typeof value.value !== "number")) continue;
     const [customer, ...competitors] = values.map(value =>
       `${value.lower_bound ? "at least " : ""}${number.format(Number(value.value))}`);
-    return `In the comparison, your profile had ${customer} ${label} versus ${list.format(competitors)} for the sampled competitors.`;
+    return {
+      title,
+      problem: `In the comparison, your profile had ${customer} ${label} versus ${list.format(competitors)} for the sampled competitors.`,
+      nextStep,
+    };
   }
   return null;
 }
 
 export function customerOverview(report: CapabilityReport, visibleActions: ReadonlyArray<Pick<DeliveryRevision["actions"][number], "id">>) {
-  const issues = priorities.filter(family => visibleActions.some(action => action.id.startsWith(`ac_${family}_`)))
+  const issueEntries = priorities.filter(family => visibleActions.some(action => action.id.startsWith(`ac_${family}_`)))
     .slice(0, 3).map(family => {
       const [title, problem, importance, remedy] = issueCopy[family];
       const comparison = family === "review_market" ? reviewDifference(report) : null;
       return {
-        title,
-        problem: comparison ?? problem,
-        importance: comparison
-          ? "The difference may be one reason customers choose a competitor, though the sample cannot establish why businesses rank differently."
-          : importance,
-        remedy,
+        issue: {
+          title: comparison?.title ?? title,
+          problem: comparison?.problem ?? problem,
+          importance: comparison
+            ? "The difference may be one reason customers choose a competitor, though the sample cannot establish why businesses rank differently."
+            : importance,
+          remedy,
+        },
+        nextStep: comparison?.nextStep ?? remedy,
       };
     });
   const gbp = report.gbp_comparison && gbpComparisonView(report.gbp_comparison, true);
@@ -77,12 +87,12 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
   }));
   return {
     title: readerTarget(report.title),
-    issues,
+    issues: issueEntries.map(entry => entry.issue),
     comparison: businesses.length ? {
       businesses: businesses.map(row => row.name),
       rows: [...table, ...pages],
     } : null,
-    nextSteps: issues.map(issue => issue.remedy),
+    nextSteps: issueEntries.map(entry => entry.nextStep),
   };
 }
 
