@@ -27,6 +27,35 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
     {document.landingPageComparison ? <LandingPageComparisonSection value={document.landingPageComparison} technicalDetails={technicalDetails}/> : null}
     {document.gbpComparison ? <GbpComparisonSection value={document.gbpComparison} technicalDetails={technicalDetails}/> : null}
     {document.keywordVisibility ? <KeywordVisibilitySection value={document.keywordVisibility} technicalDetails={technicalDetails}/> : null}
+    {technicalDetails && document.narrativeDetails && <section aria-label="Sampling diagnostics" className="space-y-3">
+      <h2 className="text-xl font-semibold">Sampling diagnostics</h2>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">Customer profile and search evidence</summary>
+        <p className="mt-2">{document.narrativeDetails.customer_profile.match_kind.replaceAll("_", " ")}</p>
+        {(["rating", "review_count"] as const).map(key => {
+          const fact = document.narrativeDetails?.customer_profile[key];
+          return fact && <p key={key} className="break-all">{key.replaceAll("_", " ")} · {fact.value} · {fact.value_source} · {fact.evidence_ref}</p>;
+        })}
+        <ul className="mt-2">{document.narrativeDetails.search_rows.map(row => <li key={row.query}>
+          {row.query} · {([["Google Maps", row.maps], ["Local results", row.local_pack], ["Organic search", row.organic]] as const)
+            .map(([label, value]) => `${label}: ${value.position ? `#${value.position}` : value.reason}`).join(" · ")}
+        </li>)}</ul>
+      </details>
+      {document.narrativeDetails.content_samples.map(sample => <details key={sample.name} className="text-sm">
+        <summary className="cursor-pointer font-medium">{sample.name}</summary>
+        {sample.site_failure && <p className="break-all">
+          {[sample.site_failure.exception_type, sample.site_failure.http_status && `HTTP ${sample.site_failure.http_status}`, sample.site_failure.redirect_target].filter(Boolean).join(" · ")}
+        </p>}
+        <ul className="mt-2">{Object.entries(sample.metrics).map(([metric, value]) => <li key={metric}>
+          {metric.replaceAll("_", " ")} · {value.coverage.pages_checked} checked / {value.coverage.eligible_sample_pages} eligible · {value.reason}
+        </li>)}</ul>
+      </details>)}
+      {document.narrativeDetails.page_issues.some(issue => issue.impact_tier === 0) && <details className="text-sm">
+        <summary className="cursor-pointer font-medium">Unreferenced URLs with access observations</summary>
+        <ul className="mt-2">{document.narrativeDetails.page_issues.filter(issue => issue.impact_tier === 0).map(issue =>
+          <li key={issue.target_path}>{issue.target_path} · {issue.http_status ?? "noindex"}</li>)}</ul>
+      </details>}
+    </section>}
     {document.contactChecks?.length ? <section aria-label="Business details check" className="space-y-3">
       <h2 className="text-xl font-semibold">Business details check</h2>
       <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{contactCheckLabel(check)}</li>)}</ul>

@@ -1,4 +1,4 @@
-import { CUSTOMER_REPORT_MANIFEST, CUSTOMER_REPORT_RULESET, CUSTOMER_REPORT_SCHEMA } from "./customer-report-version";
+import { customerReportVersions } from "./customer-report-version";
 
 // The frozen report and its identity review must agree on the complete version pair.
 export const identityReportVersions = {
@@ -17,7 +17,7 @@ export const inheritedIdentityReportVersions = {
 } as const;
 
 const reviewVersions = { ...identityReportVersions, ...inheritedIdentityReportVersions,
-  [CUSTOMER_REPORT_RULESET]: [CUSTOMER_REPORT_MANIFEST, CUSTOMER_REPORT_SCHEMA],
+  ...customerReportVersions,
 };
 
 export function supportsIdentityReview(reportType: string, ruleset: unknown, schema: unknown) {

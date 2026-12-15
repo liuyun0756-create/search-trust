@@ -1,0 +1,102 @@
+import type { CapabilityReport, CustomerNarrative, SearchPosition } from "./generated/types";
+
+const number = new Intl.NumberFormat("en-US");
+const list = new Intl.ListFormat("en-US");
+const quote = (value: string) => `“${value}”`;
+const notAssessed = "Not assessed";
+
+function position(value: SearchPosition, label: string) {
+  if (value.status === "observed") return `#${value.position}`;
+  if (value.status === "not_detected") return label === "Organic search" ? "Not seen on the sampled first page" : "Not seen in the sample";
+  return notAssessed;
+}
+
+function positionFact(rows: CustomerNarrative["search_rows"]) {
+  for (const [key, label] of [["local_pack", "the local results"], ["maps", "Google Maps"], ["organic", "organic search"]] as const) {
+    const observed = rows.filter(row => row[key].status === "observed");
+    if (!observed.length) continue;
+    const index = observed[0][key].position;
+    if (observed.length === rows.length && observed.every(row => row[key].position === index)) {
+      return `You were #${index} in ${label} for all ${({2: "two", 3: "three", 4: "four", 5: "five"} as Record<number, string>)[rows.length] ?? rows.length} sampled searches`;
+    }
+    const best = observed.reduce((a, b) => (b[key].position ?? Infinity) < (a[key].position ?? Infinity) ? b : a);
+    return `You were #${best[key].position} in ${label} for ${quote(best.query)} in the sample`;
+  }
+  return "";
+}
+
+function reviewFact(narrative: CustomerNarrative) {
+  const observed = narrative.customer_profile.review_count;
+  if (!observed || !narrative.review_gap.length) return "";
+  const rivals = narrative.review_gap;
+  const comparison = rivals.length === 3
+    ? `${number.format(Math.min(...rivals))}–${number.format(Math.max(...rivals))} for the three sampled businesses`
+    : `${list.format(rivals.map(value => number.format(value)))} for two sampled businesses`;
+  return `you had ${number.format(observed.value)} reviews, compared with ${comparison}`;
+}
+
+function strengths(report: CapabilityReport, narrative: CustomerNarrative) {
+  const values: string[] = [];
+  const rating = narrative.customer_profile.rating;
+  const counts = narrative.customer_profile.review_count;
+  if (counts && narrative.review_lead_over != null) {
+    values.push(`You had ${number.format(counts.value)} reviews, more than any comparable business in the sample.`);
+  }
+  if (rating && narrative.rating_lead_over != null) {
+    values.push(`Your ${rating.value.toFixed(1)}-star rating led the comparable sample.`);
+  }
+  const local = narrative.search_rows.flatMap(row => row.local_pack.status === "observed" && row.local_pack.position && row.local_pack.position <= 3
+    ? [`#${row.local_pack.position} in the local results for ${quote(row.query)} in the sample.`] : []);
+  const maps = narrative.search_rows.flatMap(row => row.maps.status === "observed" && row.maps.position && row.maps.position <= 3
+    ? [`#${row.maps.position} in Google Maps for ${quote(row.query)} in the sample.`] : []);
+  const discount = report.landing_page_comparison?.rows[0]?.metrics.discount;
+  if (discount?.status === "observed" && discount.count) {
+    const percentage = discount.evidence.map(item => item.quote.match(/\b(\d{1,2}(?:\.\d+)?%)\s+(?:off|discount|savings)\b/i)?.[1]).find(Boolean);
+    values.push(discount.count === 1
+      ? `We found ${percentage ? `a ${percentage}` : "a"} discount offer in the pages checked.`
+      : `We found ${discount.count} discount offers in the pages checked${percentage ? `, including a ${percentage} offer` : ""}.`);
+  }
+  if (local[0] ?? maps[0]) values.push(local[0] ?? maps[0]);
+  const credentials = report.landing_page_comparison?.rows[0]?.metrics.credentials;
+  if (credentials?.status === "observed") values.push("Your sampled pages include a credential claim.");
+  if (narrative.same_day_service) values.push("Your sampled pages mention same-day service.");
+  if (rating?.value === 5) values.push("Your matched listing had a 5.0-star rating in the sample.");
+  return values.slice(0, 2);
+}
+
+export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarrative) {
+  const rows = narrative.search_rows.map(row => {
+    const others = [...row.page_one_peers, ...row.page_one_directories];
+    return { query: row.query, local: position(row.local_pack, "Local results"), maps: position(row.maps, "Google Maps"),
+      organic: position(row.organic, "Organic search"),
+      pageOne: others.length ? list.format(others) : null,
+      edge: row.local_pack.position === 4 || row.local_pack.position === 5,
+    };
+  });
+  const absent = narrative.search_rows.filter(row => row.organic.status === "not_detected");
+  const edge = narrative.search_rows.filter(row => row.local_pack.position === 4 || row.local_pack.position === 5);
+  const first = positionFact(narrative.search_rows);
+  const positive = strengths(report, narrative);
+  const organicGap = absent.length ? `your website was not seen on the sampled first page for ${list.format(absent.map(row => quote(row.query)))}` : "";
+  const reviewGap = reviewFact(narrative);
+  const localGap = edge.length ? `you were outside the top three local results for ${list.format(edge.map(row => quote(row.query)))}` : "";
+  // Prefer a broader deficit over the absence of one sampled keyword.
+  const gap = absent.length >= 2 ? organicGap : reviewGap || organicGap || localGap;
+  const count = narrative.customer_profile.review_count;
+  const advantage = count && narrative.review_lead_over !== null
+    ? `your ${number.format(count.value)} reviews led the comparable sample` : "";
+  const second = gap || advantage;
+  const lead = first && second
+    ? `${first}, and ${second}.` : first ? `${first}.`
+      : second ? `${second[0].toUpperCase()}${second.slice(1)}.` : positive[0];
+
+  return {
+    ...(lead ? { lead } : {}),
+    ...(positive.length ? { strengths: positive } : {}),
+    ...(rows.length ? { positions: rows } : {}),
+    ...(edge.length ? { localEdge: `You were just outside the top three in the sampled local results for ${list.format(edge.map(row => quote(row.query)))}.` } : {}),
+    profileScope: narrative.customer_profile.rating?.value_source === "maps" || count?.value_source === "maps"
+      ? "Google Maps sample · matched business listing"
+      : count || narrative.customer_profile.rating ? "Matched Google business profile · saved sample" : null,
+  };
+}

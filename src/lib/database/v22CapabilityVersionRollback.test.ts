@@ -2,6 +2,7 @@ import {readFile} from "node:fs/promises";
 import {expect, it} from "vitest";
 import {database} from "./test-support/acquisition-binding.mjs";
 
+const v24Release = "20261214100000_add_customer_narrative_v24.sql";
 const releases = [
   "20261204100000_add_customer_capability_report_v23.sql",
   "20261125100000_enable_v22_identity_reassessment.sql",
@@ -28,7 +29,7 @@ async function rejectRollback(db: Database, rollback: string, error: string) {
 }
 
 it("requires rollback in descending version order and restores each function and ACL", async () => {
-  const db = await database();
+  const db = await database(true, releases[0]);
   try {
     const [v23, v22, p102] = await Promise.all(releases.slice(0, 3)
       .map(file => readFile(`supabase/rollbacks/${file}`, "utf8")));
@@ -76,6 +77,29 @@ it("requires the exact production trigger ACL for migration and rollback", async
       expect(current?.acl).toBe(baseline?.acl);
     }
     expect((await functionState(db)).find(row => row.signature === baseline?.signature)).toEqual(baseline);
+  } finally {
+    await db.close();
+  }
+}, 30_000);
+
+it("guards v24 constraints and functions and restores v23 before earlier rollbacks", async () => {
+  const db = await database(true, releases[0]);
+  try {
+    const readRelease = (file: string) => readFile(`supabase/rollbacks/${file}`, "utf8");
+    const before = await functionState(db);
+    const constraints = () => db.query(`
+      select conname, md5(pg_get_constraintdef(oid)) from pg_constraint
+      where conrelid='public.capability_report_versions'::regclass order by conname
+    `);
+    const priorConstraints = await constraints();
+    await db.exec(await readFile(`supabase/migrations/${v24Release}`, "utf8"));
+    expect((await db.query("select report_version from public.v22_capability_versions() where ruleset_version='v22_capability_public_v24'")).rows)
+      .toEqual([{report_version:"2.2.19"}]);
+    await rejectRollback(db, await readRelease(releases[0]), "V23_BASELINE_MISMATCH");
+    await db.exec(await readRelease(v24Release));
+    expect(await functionState(db)).toEqual(before);
+    expect((await constraints()).rows).toEqual(priorConstraints.rows);
+    for (const file of releases.slice(0, 3)) await db.exec(await readRelease(file));
   } finally {
     await db.close();
   }
