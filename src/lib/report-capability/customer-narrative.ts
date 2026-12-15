@@ -25,9 +25,9 @@ function positionFact(rows: CustomerNarrative["search_rows"]) {
   return "";
 }
 
-function reviewFact(narrative: CustomerNarrative) {
+export function reviewGapFact(narrative: CustomerNarrative) {
   const observed = narrative.customer_profile.review_count;
-  if (!observed || !narrative.review_gap.length) return "";
+  if (!observed || narrative.review_gap.length < 2) return "";
   const rivals = narrative.review_gap;
   const comparison = rivals.length === 3
     ? `${number.format(Math.min(...rivals))}–${number.format(Math.max(...rivals))} for the three sampled businesses`
@@ -78,7 +78,7 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   const first = positionFact(narrative.search_rows);
   const positive = strengths(report, narrative);
   const organicGap = absent.length ? `your website was not seen on the sampled first page for ${list.format(absent.map(row => quote(row.query)))}` : "";
-  const reviewGap = reviewFact(narrative);
+  const reviewGap = reviewGapFact(narrative);
   const localGap = edge.length ? `you were outside the top three local results for ${list.format(edge.map(row => quote(row.query)))}` : "";
   // Prefer a broader deficit over the absence of one sampled keyword.
   const gap = absent.length >= 2 ? organicGap : reviewGap || organicGap || localGap;
