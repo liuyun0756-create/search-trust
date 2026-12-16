@@ -14,6 +14,7 @@ interface ProspectStartStepProps {
   covered: boolean;
   creditBalance: number | null;
   signedIn: boolean;
+  reviewScope?: "saved"|"missing"|"unavailable";
   onStart(): void;
   onSignIn(): void;
 }
@@ -24,7 +25,7 @@ const workflow = [
   ["03", "Prepare", "Produce findings and up to three supported actions."],
 ] as const;
 
-export function ProspectStartStep({ business, status, message, caseReady, covered, creditBalance, signedIn, onStart, onSignIn }: ProspectStartStepProps) {
+export function ProspectStartStep({ business, status, message, caseReady, covered, creditBalance, signedIn, reviewScope, onStart, onSignIn }: ProspectStartStepProps) {
   const starting = status === "saving_case" || status === "starting_analysis";
   const market = business.target_market.display_name;
 
@@ -68,6 +69,10 @@ export function ProspectStartStep({ business, status, message, caseReady, covere
           <p className="mt-1 text-sm font-bold">{creditBalance === null ? "Loading your balance…" : `${creditBalance} ${creditBalance === 1 ? "credit" : "credits"}`}</p>
           <p aria-live="polite" className="mt-4 min-h-10 text-xs leading-5 text-[#6c786c]">{message}</p>
 
+          {reviewScope && <p role="note" className="mt-3 text-sm leading-5">
+            {reviewScope==="saved" ? "Branch saved. We’ll check for customer reviews if the profile still matches." :
+              <>{reviewScope==="unavailable" ? "No eligible branch was found." : "Branch not saved."} You can continue, but this report won’t include customer reviews, the last 90 days’ review count or the latest review date.</>}
+          </p>}
           {signedIn ? (
             creditBalance === 0 && !covered ? (
               <Link href="/pricing" className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#26432e] px-5 text-sm font-semibold text-white">Buy 1 credit · $19 <ArrowRight size={15} /></Link>

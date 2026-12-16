@@ -23,6 +23,7 @@ test("a new Case can confirm a saved GBP branch before the paid entry", async ({
   await openProspectStart(page);
   const area = page.getByRole("region",{name:"Confirm GBP branch"});
   await expect(area.getByText(/The website’s Maps link pointed to a street address/)).toBeVisible();
+  await expect(page.getByText(/this report won’t include customer reviews/)).toBeVisible();
   await area.getByRole("button",{name:"Choose a branch"}).click();
   await area.getByLabel("Google Business Profile",{exact:true}).selectOption("42");
   await expect(area.getByText("Website domain matches · Phone matches")).toBeVisible();
@@ -33,7 +34,14 @@ test("a new Case can confirm a saved GBP branch before the paid entry", async ({
   await area.getByRole("button",{name:"Save branch confirmation"}).click();
   await expect(area.getByRole("status")).toHaveText("Branch saved. It will apply only if the report evidence still matches.");
   await expect(page.getByRole("button",{name:"Start analysis · uses 1 credit"})).toBeEnabled();
+  await expect(area.getByText(/Revision 1 · SearchTrust E2E Plumbing/)).toBeVisible();
+  await expect(page.getByText(/this report won’t include customer reviews/)).toHaveCount(0);
   expect(reservations).toBe(0);
   expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem("searchtrust:v2.2:new-case-draft") ?? "{}")).branch_confirmation)
     .toMatchObject({public_gbp_url:profile});
+  await area.getByRole("button",{name:"Change confirmed branch"}).click();
+  await expect(page.getByText(/this report won’t include customer reviews/)).toBeVisible();
+  await area.getByRole("button",{name:"Continue without customer reviews"}).click();
+  await expect(page.getByRole("button",{name:"Start analysis · uses 1 credit"})).toBeEnabled();
+  expect(reservations).toBe(0);
 });

@@ -119,9 +119,9 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
     <section className="case-step-enter">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">02 / Confirm the business</p>
-          <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.045em] text-[#172017] sm:text-[42px]">Prove the website and public profile belong to the same business.</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657165]">We compare the available identity evidence. You resolve conflicts and define the service and market this Case will actually represent.</p>
+          <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">02 / Review business details</p>
+          <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.045em] text-[#172017] sm:text-[42px]">Review the business, services and market.</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657165]">Check the website and profile below. This step saves the Case scope only.{!confirmLabel && " You can save a branch confirmation before using a credit."}</p>
         </div>
         <button type="button" onClick={onEditSource} className="inline-flex self-start items-center gap-2 text-sm font-bold text-[#657165] outline-none hover:text-[#1d271d] focus-visible:rounded-lg focus-visible:ring-4 focus-visible:ring-[#A5D020]/25"><PencilLine size={15} />Edit website</button>
       </div>
@@ -207,7 +207,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
 
         <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-xl text-xs leading-5 text-[#667266]">Changing this scope later invalidates earlier competitor results, so the next analysis never reuses evidence from a different business or market.</p>
-          <button type="submit" className="group inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#234b38] px-6 text-sm font-bold text-white outline-none transition hover:bg-[#2c6348] focus-visible:ring-4 focus-visible:ring-[#8ab49a]/40">{confirmLabel ?? "Confirm business scope"} <ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></button>
+          <button type="submit" className="group inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#234b38] px-6 text-sm font-bold text-white outline-none transition hover:bg-[#2c6348] focus-visible:ring-4 focus-visible:ring-[#8ab49a]/40">{confirmLabel ?? "Continue with this scope"} <ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></button>
         </div>
       </form>
     </section>

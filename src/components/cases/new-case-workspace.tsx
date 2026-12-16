@@ -526,6 +526,12 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false}:{
 
   async function startDiscovery(confirmation: BusinessConfirmation, supplements: string[] = []) {
     if (branchSaving) return;
+    if (!draft.prospect_workflow_id && draft.branch_confirmation &&
+        (draft.branch_confirmation.case_id !== paymentHandoff.caseId || Date.parse(draft.branch_confirmation.expires_at)<=Date.now())) {
+      setDraft(current=>({...current,branch_confirmation:null}));
+      setHandoffMessage("The branch confirmation expired or changed. Run a free check again or continue without customer reviews. No credit was used.");
+      return;
+    }
     if (!isSignedIn) {
       openLogin();
       return;
@@ -737,6 +743,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false}:{
                 onChange={branch_confirmation => setDraft(current => ({...current,branch_confirmation}))} onBusyChange={setBranchSaving}/>}
             {draft.stage === "prospect_start" && draft.business_confirmation && (
               <ProspectStartStep
+                reviewScope={draft.prospect_workflow_id ? undefined : paymentHandoff.caseId && draft.branch_confirmation?.case_id === paymentHandoff.caseId ? "saved" : draft.preflight?.branch_options?.length ? "missing" : "unavailable"}
                 business={draft.business_confirmation}
                 status={paymentHandoff.status}
                 message={paymentHandoff.message}
