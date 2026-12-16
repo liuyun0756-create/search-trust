@@ -130,6 +130,7 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
   expect(await rpc(db,"store_v22_capability_report",storage)).toMatchObject({schema_version:version.report_version,payload:report});
   await rpc(db,"complete_v22_capability_analysis",storage);
 
+  if(version.report_version==="2.2.19") await (await import("./test-support/presentation-check")).verifyPresentation(db,report,original.report);
   const updated = {...q,business_identity:review.identity};
   const reviewRecipe = {...data.recipe,request:{...recipeRequest,business_identity:review.identity}};
   const resultManifest = review.report.input_manifest;
