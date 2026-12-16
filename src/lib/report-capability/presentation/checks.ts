@@ -29,6 +29,11 @@ function numbers(s: string): string[] {
   return (
     norm(s)
       .replace(
+        /\b(choose|choosing|select|selecting|pick|picking) one(?=[.!?,;]|$)/g,
+        "$1",
+      )
+      .replace(/\bzero\b/g, "0")
+      .replace(
         /\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b(?! page)/g,
         (x) => "#" + ordinals.indexOf(x),
       )
@@ -67,7 +72,12 @@ export function warnings(sources: Source[], edit: Edit): string[] {
     const value = norm(line),
       before = norm(original);
     const warn = (message: string) =>
-      notes.add(message + (original ? " Saved: " + original : ""));
+      notes.add(
+        message +
+          " Your text: " +
+          line +
+          (original ? " Saved: " + original : ""),
+      );
     const referenced = businesses.filter((name) =>
       names(value).includes(names(name)),
     );
@@ -111,7 +121,13 @@ export function warnings(sources: Source[], edit: Edit): string[] {
       )
         warn(`Unmatched name: ${term}.`);
     }
-    const rank = value.match(
+    // Do not read digits inside a query, page path or a licence as a rank.
+    const rankText = search
+      .map((r) => norm(r[0]))
+      .sort((a, b) => b.length - a.length)
+      .reduce((v, q) => v.replaceAll(q, " "), value)
+      .replace(/(?:https?:\/\/|\/)\S+|\blicen[cs]e\s*#\d+/g, "");
+    const rank = rankText.match(
       /(?:#|position\s+|rank(?:ed)?\s+)(\d+)|(\d+)(?:st|nd|rd|th)\b|\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b(?! page)/,
     );
     const channel = /\bmaps\b/.test(value)
@@ -121,7 +137,9 @@ export function warnings(sources: Source[], edit: Edit): string[] {
         : /organic/.test(value)
           ? 3
           : 0;
-    if (rank && channel) {
+    const top = rankText.match(/\btop (three|3|five|5|ten|10)\b/);
+    if (top && !channel) warn("Check the ranking channel.");
+    if ((rank || top) && channel) {
       const queries = search.filter((row) => value.includes(norm(row[0])));
       const longest = Math.max(...queries.map((row) => row[0].length));
       const rows = queries.filter((row) => row[0].length === longest);
@@ -129,8 +147,12 @@ export function warnings(sources: Source[], edit: Edit): string[] {
       if (
         rows.length !== 1 ||
         !expected ||
-        Number(expected) !==
-          Number(rank[1] ?? rank[2] ?? ordinals.indexOf(rank[3]))
+        (rank &&
+          Number(expected) !==
+            Number(rank[1] ?? rank[2] ?? ordinals.indexOf(rank[3]))) ||
+        (top &&
+          Number(expected) <= Number(numbers(top[1])[0]) ===
+            /\b(?:outside|not in|below) (?:the )?top /.test(rankText))
       )
         warn(
           expected
@@ -141,6 +163,16 @@ export function warnings(sources: Source[], edit: Edit): string[] {
     if (rank && src?.kind === "lead" && !channel)
       warn("Check the ranking channel.");
     const saved = numbers(original);
+    // Only use the customer's exact metric, never a coincidentally equal
+    // number in another row or competitor column.
+    if (
+      customKind(edit.id) &&
+      !referenced.length &&
+      /\b(?:we found|your website has)\b.*\bdiscount offers?\b/.test(value)
+    ) {
+      const count = metrics.find((row) => row[0] === "Discount offers")?.[1];
+      if (count && /^\d+$/.test(count)) saved.push(count);
+    }
     const changed = numbers(line).some((n) => {
       const j = saved.indexOf(n);
       if (j < 0) return true;
@@ -157,11 +189,29 @@ export function warnings(sources: Source[], edit: Edit): string[] {
         ))
     )
       warn("A figure, unit or lower bound differs from the evidence.");
+    const absenceRephrased =
+      src?.kind === "lead" &&
+      /\bwas(?:n[’']t| not) on the first page of organic results\b/.test(
+        value,
+      ) &&
+      search.some(
+        (row) =>
+          value.includes(norm("“" + row[0] + "”")) &&
+          /^Not seen on the sampled first page\b/i.test(row[3]),
+      );
     if (
       /not assessed|not seen/i.test(before) &&
-      !/not assessed|not seen/i.test(line)
+      !/not assessed|not seen/i.test(line) &&
+      !absenceRephrased
     )
       warn("The sample did not establish this result.");
+    if (
+      src?.kind === "comparison" &&
+      i >= 2 + (src.columns ?? 0) &&
+      (i - 2) % (src.columns ?? 1) === 0 &&
+      names(line) !== names(original)
+    )
+      warn("The comparison measure changed.");
     if (/reviews?/.test(value)) {
       const count = metrics.find((m) => m[0] === "Total reviews");
       const subject = referenced[0] ?? businesses[0];

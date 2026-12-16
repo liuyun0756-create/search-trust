@@ -24,7 +24,7 @@ export type Snapshot = {
   source_checksum: string;
   document_digest: string;
   document: PublicDocument;
-  edits: { items: Edit[] };
+  edits: { items: Edit[]; technicalReviewed?: boolean };
 };
 export const blank: Brand = { name: "", contact: "", signature: "", logo: "" };
 export function customKind(id: string) {
@@ -61,7 +61,7 @@ export function validCopy(value: unknown, max = 1200): value is string {
   return (
     typeof value === "string" &&
     value.length <= max &&
-    !/[\u0000-\u0008\u000b-\u001f<>]|search\s*trust|\/payload\/|source_refs|snapshot_id|confirmed? (?:the )?identity|reassessment|business identity/i.test(
+    !/[\u0000-\u0008\u000b-\u001f<>]|search\s*trust|\/payload\/|source_refs|snapshot_id|confirm(?:ed)? (?:the )?identity|reassessment|business identity/i.test(
       value,
     )
   );

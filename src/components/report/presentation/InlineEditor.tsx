@@ -14,9 +14,22 @@ import {
   type Source,
 } from "@/lib/report-capability/presentation/model";
 import { warnings } from "@/lib/report-capability/presentation/checks";
+import { saveCapabilityPdf } from "../CapabilityDeliveryActions";
 import { Paper, ReadingBlock, PublicPaper } from "./Paper";
 import css from "./paper.module.css";
 
+function insertAfterGroup(items: Edit[], added: Edit, sources: Source[]) {
+  const kind = customKind(added.id);
+  const next = [...items];
+  let at = -1;
+  items.forEach((e, i) => {
+    if (resolveBlock(sources, e).kind === kind) at = i;
+  });
+  if (at === -1)
+    at = items.findIndex((e) => resolveBlock(sources, e).kind === "lead");
+  next.splice(at < 0 ? items.length : at + 1, 0, added);
+  return next;
+}
 type Props = {
   sources: Source[];
   initial: Sheet;
@@ -25,6 +38,7 @@ type Props = {
   endpoint: string;
   approved: boolean;
   frozen?: PublicDocument;
+  legacy?: ReactNode;
   delivery?: ReactNode;
 };
 type Check = {
@@ -221,6 +235,7 @@ export function InlineEditor({
   endpoint,
   approved,
   frozen,
+  legacy,
   delivery,
 }: Props) {
   const [editing, toggle] = useState(false),
@@ -235,10 +250,12 @@ export function InlineEditor({
     [message, say] = useState("");
   const [preview, review] = useState<Check | null>(null),
     [ack, confirmOmission] = useState(false);
+  const reloading = useRef(false);
   const attempt = useRef<string | null>(null);
   useEffect(() => {
     if (!dirty) return;
     const guard = (e: BeforeUnloadEvent) => {
+      if (reloading.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -286,7 +303,7 @@ export function InlineEditor({
       ),
     );
   }
-  async function send(operation: "draft" | "preview" | "approve") {
+  async function send(operation: "proof" | "draft" | "preview" | "approve") {
     if (busy) return;
     if (!validSheet(sources, sheet)) {
       say(
@@ -319,12 +336,18 @@ export function InlineEditor({
         );
         return;
       }
+      if (operation === "proof") {
+        await saveCapabilityPdf(response);
+        return;
+      }
       const result = await response.json();
       if (operation === "preview") {
         review(result);
         return;
       }
       if (operation === "approve") {
+        attempt.current = null;
+        reloading.current = true;
         window.location.reload();
         return;
       }
@@ -337,7 +360,7 @@ export function InlineEditor({
     } catch {
       say("Connection interrupted. Try again; your edits are still here.");
     } finally {
-      lock(false);
+      if (!reloading.current) lock(false);
     }
   }
   const doc =
@@ -348,6 +371,9 @@ export function InlineEditor({
         <>
           <PublicPaper document={preview.document} />
           <div className={css.buttons}>
+            <button disabled={busy} onClick={() => send("proof")}>
+              Preview PDF
+            </button>
             <strong>Review before approval · revision {current + 1}</strong>
           </div>
           <p>
@@ -482,6 +508,8 @@ export function InlineEditor({
                 </Paper>
               </fieldset>
             </>
+          ) : legacy && !dirty && current === revision ? (
+            legacy
           ) : (
             <PublicPaper document={doc} />
           )}
@@ -506,7 +534,7 @@ export function InlineEditor({
                 change(
                   sheet.edits.some((e) => e.id === v.id)
                     ? sheet.edits.map((e) => (e.id === v.id ? v : e))
-                    : [...sheet.edits, v],
+                    : insertAfterGroup(sheet.edits, v, sources),
                 );
                 edit(null);
               }}

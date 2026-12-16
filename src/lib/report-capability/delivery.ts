@@ -3,11 +3,15 @@ import { validateCapabilityReport, validateDeliveryRevision } from "./validate";
 import { projectCapabilityReport } from "./projection";
 import { canonicalDigest } from "../verified-analysis-v22/digest";
 
+import type { Snapshot, PublicDocument } from "./presentation/model";
+import { verifySnapshot } from "./presentation/store";
 export type SavedCapabilityRevision = {
+  presentation?: Snapshot;
   id: string; report_id: string; user_id: string; case_id: string; revision: number;
   status: "draft" | "approved"; approved_at: string | null; content: DeliveryRevision;
 };
 export type ApprovedCapabilityDelivery = {
+  presentation?: PublicDocument;
   reportId: string; revisionId: string; revision: number; contentChecksum: string;
   reportType: CapabilityReport["report_type"]; reportVersion: number;
   evaluatedAt: string; siteUrl: string; service: string; market: string;
@@ -34,7 +38,8 @@ export function buildApprovedCapabilityDelivery(report: CapabilityReport, saved:
   const m = report.input_manifest;
   return {
     reportId: report.id, revisionId: saved.id, revision: saved.revision,
-    contentChecksum: canonicalDigest(saved.content), reportType: report.report_type, reportVersion: report.version,
+    ...(saved.presentation ? {presentation: verifySnapshot(saved.presentation,saved.content.source_checksum).document} : {}),
+    contentChecksum: saved.presentation?.document_digest ?? canonicalDigest(saved.content), reportType: report.report_type, reportVersion: report.version,
     evaluatedAt: m.evaluated_at, siteUrl: m.business.site_url, service: m.business.primary_service, market: m.business.target_market,
     document: projectCapabilityReport(report, saved.content, true),
   };

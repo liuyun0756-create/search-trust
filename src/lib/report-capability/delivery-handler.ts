@@ -17,7 +17,7 @@ type Dependencies={
 const json=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:DELIVERY_HEADERS});
 const failure=(status:number,error:string)=>json({error},status);
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-async function readBody(request:Request) {
+export async function readBody(request:Request) {
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json") throw new Error("INVALID_BODY");
   const reader=request.body?.getReader();if(!reader) throw new Error("INVALID_BODY");
   const chunks:Uint8Array[]=[];let total=0;

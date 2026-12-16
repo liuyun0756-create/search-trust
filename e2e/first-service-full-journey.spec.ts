@@ -8,7 +8,7 @@ import {expect,test} from '@playwright/test';
 import type {createFirstServiceFullJourney} from './integration/first-service-full-journey';
 import {defaultPlanningSettings} from '../src/lib/planning-settings/contracts';
 
-let createJourney:typeof createFirstServiceFullJourney,script:string,visualCss='';
+let createJourney:typeof createFirstServiceFullJourney,script:string,componentCss:string,visualCss='';
 test.beforeAll(async()=>{
   if(process.env.V22_PRIORITY_VISUAL_QA==='true')visualCss=readdirSync('.next/static/chunks').filter(n=>n.endsWith('.css')).map(n=>readFileSync(path.join('.next/static/chunks',n),'utf8')).join('\n');
   const resolve=createRequire(path.resolve('package.json')).resolve;
@@ -22,14 +22,16 @@ test.beforeAll(async()=>{
     },
   }]});
   ({createFirstServiceFullJourney:createJourney}=await import(pathToFileURL(path.join(dir,'database.mjs')).href));
-  const built=await build({entryPoints:['e2e/integration/capability-browser.tsx'],bundle:true,write:false,platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"test"'},plugins:[{
+  const built=await build({entryPoints:['e2e/integration/capability-browser.tsx'],bundle:true,write:false,outfile:"app.js",platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"test"'},plugins:[{
     name:'test-router',setup(b){
       b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'link'}));
       b.onLoad({filter:/.*/,namespace:'link'},()=>({contents:'import React from "react";export default function Link(props){return React.createElement("a",props);}',resolveDir:process.cwd()}));
       b.onResolve({filter:/^next\/navigation$/},()=>({path:'router',namespace:'router'}));
       b.onLoad({filter:/.*/,namespace:'router'},()=>({contents:'export const useRouter=()=>({refresh:()=>window.dispatchEvent(new Event("journey-refresh"))});'}));
     },
-  }]});script=built.outputFiles[0].text;
+  }]});
+  script=built.outputFiles.find(file=>file.path.endsWith(".js"))!.text;
+  componentCss=built.outputFiles.filter(file=>file.path.endsWith(".css")).map(file=>file.text).join("\n");
 });
 
 for(const {clean,loss} of [{clean:false,loss:'none'},{clean:false,loss:'freeze'},{clean:true,loss:'handoff'},{clean:false,loss:'collection'}] as const)
@@ -40,7 +42,7 @@ test(`first-service browser entry through actual workers to delivery (${clean?'z
     await page.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.origin!=='http://127.0.0.1:3100'){external.push(url.origin);return route.abort();}
-      if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/_entry/app.js"></script></body></html>'});
+      if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta charset="utf-8"><style>'+componentCss+'</style></head><body><div id="root"></div><script src="/_entry/app.js"></script></body></html>'});
       if(url.pathname==='/_entry/app.js')return route.fulfill({contentType:'application/javascript',body:script});
       const res=await j.dispatch(new Request(req.url(),{method:req.method(),headers:{...await req.allHeaders(),host:url.host},body:req.postData()}));
       return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});

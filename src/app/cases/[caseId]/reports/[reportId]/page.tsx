@@ -33,11 +33,18 @@ import { uuid } from "@/lib/implementation-records/contracts";
 import {isReviewDeliveryEnabled} from "@/lib/review-reports/config";
 import {ReviewDeliveryRepository} from "@/lib/review-reports/repository";
 
-export const metadata: Metadata = {
+import { InlineEditor } from "@/components/report/presentation/InlineEditor";
+import { original } from "@/lib/report-capability/presentation/model";
+import { accountBrand } from "@/lib/report-capability/presentation/store";
+
+export async function generateMetadata({searchParams}:{searchParams:Promise<{view?:string}>}):Promise<Metadata>{
+ if ((await searchParams).view==="client") return {title:{absolute:"Local SEO report"}, description:"Private local SEO report", icons:{icon:[]},alternates:null,keywords:[],robots:{index:false,follow:false}, openGraph:null,twitter:null};
+ return {
   title: "Local SEO Intelligence Report | SearchTrust",
   description: "A private SearchTrust v2.2 evidence-backed local search report.",
   robots: { index: false, follow: false },
 };
+}
 
 export default async function ReportV22Page({
   params,
@@ -73,6 +80,17 @@ export default async function ReportV22Page({
     const implementationVersions = isImplementationRecordsEnabled()
       ? await new ImplementationRepository(client).approvedVersions(user.userId, caseId, reportId) : [];
     const implementationRevision = uuid(query.implementationRevision) ? query.implementationRevision : implementationVersions[0]?.id;
+    if (capability.sources) {
+      const defaults=await accountBrand(client,user.userId), snapshot=capability.presentation;
+      return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+        <InlineEditor key={reportId} sources={capability.sources} defaults={defaults}
+          endpoint={`/api/v2${base}/presentation`} approved={capability.hasApproved} revision={capability.deliveryRevision}
+          initial={{brand:snapshot?.document.brand ?? defaults, edits:snapshot?.edits.items ?? capability.sources.map(original)}}
+          frozen={snapshot?.document}
+          legacy={!snapshot && capability.hasApproved ? <CapabilityReportDocument document={capability.document}/> : undefined}
+          delivery={<CapabilityDeliveryActions whiteLabel={!!snapshot} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>}/>
+      </main>;
+    }
     if (capability.compactCustomer) return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
       <CapabilityReportDocument document={capability.document}/>
     </main>;
@@ -95,8 +113,8 @@ export default async function ReportV22Page({
       {query.view !== "client" && capability.identityReviewAvailable
         ? <IdentityConfirmation caseId={caseId} reportId={reportId} inheritance={capability.identityInheritance} allowUnconfirmedMode={capability.allowUnconfirmedMode} /> : null}
       <CapabilityReportDocument document={capability.document} technicalDetails={!capability.approvedRevision} />
-      <CapabilityDeliveryActions caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>
-      <CapabilityOwnerEditor key={reportId} initial={capability.editable} orderConstraints={capability.orderConstraints} candidateReport={capability.candidateReport} />
+      <CapabilityDeliveryActions whiteLabel={!!capability.presentation} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>
+      {capability.inline ? <Link className="block mx-auto max-w-4xl underline" href={`${base}?view=client`}>Edit client preview</Link> : <CapabilityOwnerEditor key={reportId} initial={capability.editable} orderConstraints={capability.orderConstraints} candidateReport={capability.candidateReport} />}
       {implementationVersions.length ? <>
         <nav aria-label="Implementation record source version" className="mx-auto mt-8 flex max-w-4xl flex-wrap gap-3 text-sm">
           <span>Implementation records for approved delivery:</span>

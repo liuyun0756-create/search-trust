@@ -1,3 +1,4 @@
+import { supportsPresentation, presentationSources } from "./presentation/sources";
 import { isCustomerReport } from "./customer-report-version";
 import { editableVisibility } from "./action-visibility";
 import { projectCapabilityReport } from "./projection";
@@ -19,7 +20,11 @@ export async function loadCapabilityOwnerDocument(
   const identity = clientView ? undefined : await repository.loadSavedIdentity(report);
   const approved = clientView && revision?.status === "approved" ? revision : null;
   const compactCustomer = clientView && isCustomerReport(report.schema_version);
+  const editable = revision ? editableVisibility(report,{ ...revision.content, expected_revision: revision.revision }) : initialCapabilityRevision(report);
+  const inline = supportsPresentation(report.schema_version) && !!report.customer_narrative;
   return {
+    inline, sources: inline && clientView ? presentationSources(report, editable) : undefined,
+    presentation: revision?.presentation,
     compactCustomer,
     document: projectCapabilityReport(report, approved?.content, !!approved || compactCustomer),
     identityStatus: report.report_type === "prospect" && !clientView
@@ -38,6 +43,6 @@ export async function loadCapabilityOwnerDocument(
     deliveryStatus: revision?.status ?? "original",
     candidateReport: ["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18", "2.2.19"].includes(report.schema_version) ? report : undefined,
     orderConstraints: deliveryOrderConstraints(report),
-    editable: revision ? editableVisibility(report,{ ...revision.content, expected_revision: revision.revision }) : initialCapabilityRevision(report),
+    editable,
   };
 }

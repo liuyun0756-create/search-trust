@@ -11,7 +11,7 @@ import type {createGeneratedFirstServiceJourney} from "./integration/generated-f
 
 const requireModule=createRequire(path.resolve("package.json"));
 type Journey=Awaited<ReturnType<typeof createCapabilityDatabaseJourney>>;
-let createJourney:typeof createCapabilityDatabaseJourney,script:string,visualCss="";
+let createJourney:typeof createCapabilityDatabaseJourney,script:string,componentCss:string,visualCss="";
 let createGeneratedJourney:typeof createGeneratedFirstServiceJourney;
 test.beforeAll(async()=>{
   // Optional local visual inspection uses the actual production Tailwind CSS.
@@ -29,14 +29,16 @@ test.beforeAll(async()=>{
   }]});
   ({createCapabilityDatabaseJourney:createJourney}=await import(pathToFileURL(path.join(dir,"database.mjs")).href));
   ({createGeneratedFirstServiceJourney:createGeneratedJourney}=await import(pathToFileURL(path.join(dir,"generated.mjs")).href));
-  const browser=await build({entryPoints:["e2e/integration/capability-browser.tsx"],bundle:true,write:false,platform:"browser",jsx:"automatic",define:{"process.env.NODE_ENV":'"test"'},plugins:[{
+  const browser=await build({entryPoints:["e2e/integration/capability-browser.tsx"],bundle:true,write:false,outfile:"app.js",platform:"browser",jsx:"automatic",define:{"process.env.NODE_ENV":'"test"'},plugins:[{
     name:"test-only-router",setup(b){
       b.onResolve({filter:/^next\/link$/},()=>({path:"link",namespace:"test-link"}));
       b.onLoad({filter:/.*/,namespace:"test-link"},()=>({contents:'import React from "react";export default function Link(props){return React.createElement("a",props);}',resolveDir:process.cwd()}));
       b.onResolve({filter:/^next\/navigation$/},()=>({path:"router",namespace:"test-router"}));
       b.onLoad({filter:/.*/,namespace:"test-router"},()=>({contents:'export const useRouter=()=>({refresh:()=>window.dispatchEvent(new Event("journey-refresh"))});'}));
     },
-  }]});script=browser.outputFiles[0].text;
+  }]});
+  script=browser.outputFiles.find(file=>file.path.endsWith(".js"))!.text;
+  componentCss=browser.outputFiles.filter(file=>file.path.endsWith(".css")).map(file=>file.text).join("\n");
 });
 
 async function mount(page:import("@playwright/test").Page,journey:Journey){
@@ -44,7 +46,7 @@ async function mount(page:import("@playwright/test").Page,journey:Journey){
   await page.route("**/*",async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin!=="http://127.0.0.1:3100"){external.push(url.origin);return route.abort();}
-    if(req.isNavigationRequest())return route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/_journey/app.js"></script></body></html>'});
+    if(req.isNavigationRequest())return route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"><style>'+componentCss+'</style></head><body><div id="root"></div><script src="/_journey/app.js"></script></body></html>'});
     if(url.pathname==="/_journey/app.js")return route.fulfill({contentType:"application/javascript",body:script});
     const response=await journey.dispatch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()}));
     return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
