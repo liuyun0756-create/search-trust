@@ -25,7 +25,7 @@ describe("BusinessMatchStep interactions", () => {
     expect(screen.getByRole("heading", { name: "Manual confirmation required" })).toBeInTheDocument();
     expect(screen.getByLabelText("Public GBP")).toHaveValue(TRACEABLE_GBP_URL);
     await user.type(screen.getByLabelText("Business name"), "SearchTrust E2E Plumbing");
-    await user.click(screen.getByRole("button", { name: /Confirm business scope/ }));
+    await user.click(screen.getByRole("button", { name: /Continue with this scope/ }));
 
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
       business_identity: expect.objectContaining({
@@ -56,7 +56,7 @@ describe("BusinessMatchStep interactions", () => {
     expect(screen.getByRole("heading", { name: "Public identity is aligned" })).toBeInTheDocument();
     expect(screen.getByText("4 public fields compared")).toBeInTheDocument();
     expect(screen.getByText("Names match.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Confirm business scope/ }));
+    await user.click(screen.getByRole("button", { name: /Continue with this scope/ }));
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
       business_identity: expect.objectContaining({ public_gbp_url: TRACEABLE_GBP_URL }),
     }));
@@ -79,7 +79,7 @@ describe("BusinessMatchStep interactions", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Confirm business scope/ }));
+    await user.click(screen.getByRole("button", { name: /Continue with this scope/ }));
 
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("place ID or cid");
@@ -132,7 +132,7 @@ describe("BusinessMatchStep interactions", () => {
     expect(screen.getByLabelText("Primary service")).toHaveValue("Local SEO audit software");
     await user.clear(screen.getByLabelText("Target market"));
     await user.type(screen.getByLabelText("Target market"), "Brooklyn, NY");
-    await user.click(screen.getByRole("button", { name: /Confirm business scope/ }));
+    await user.click(screen.getByRole("button", { name: /Continue with this scope/ }));
 
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
       target_market: {
