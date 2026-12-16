@@ -50,7 +50,7 @@ function reviewDifference(report: CapabilityReport) {
   return null;
 }
 
-export function customerOverview(report: CapabilityReport, visibleActions: ReadonlyArray<Pick<DeliveryRevision["actions"][number], "id">>) {
+export function customerOverview(report: CapabilityReport, visibleActions: ReadonlyArray<Pick<DeliveryRevision["actions"][number], "id">>, onFamily?: (family: string) => void) {
   const narrative = report.customer_narrative;
   const pageFixes = narrative?.page_issues.filter(issue => issue.impact_tier > 0) ?? [];
   const reviewGap = narrative ? reviewGapFact(narrative) : "";
@@ -68,6 +68,7 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
     || visibleActions.some(action => action.id.startsWith(`ac_${family}_`)))
     .filter(family => !narrative || family !== "restore_site" || pageFixes.length > 0)
     .slice(0, 3).map(family => {
+      onFamily?.(family);
       const [title, problem, importance, remedy] = issueCopy[family];
       const comparison = family !== "review_market" ? null : reviewGap ? {
         title: "You have fewer reviews than comparable businesses",

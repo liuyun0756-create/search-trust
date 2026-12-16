@@ -1,0 +1,239 @@
+.paper,
+.work {
+  max-width: 1030px;
+  margin: auto;
+  color: #193836;
+  overflow-wrap: anywhere;
+  font:
+    15px/1.46 system-ui,
+    sans-serif;
+}
+.paper {
+  background: white;
+  padding: clamp(18px, 4vw, 48px);
+  border: 1px solid #d6e3df;
+  border-radius: 12px;
+}
+.paper header,
+.paper footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #c5d9d4;
+  padding-bottom: 18px;
+  margin-bottom: 21px;
+}
+.paper footer {
+  margin: 24px 0 0;
+  padding: 16px 0 0;
+  border-bottom: 0;
+  border-top: 1px solid #c5d9d4;
+  color: #35605a;
+}
+.paper header strong {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.paper header span {
+  margin-left: auto;
+  color: #446863;
+  font-size: 13px;
+}
+.paper img {
+  max-width: 116px;
+  max-height: 48px;
+}
+.paper section + section {
+  margin-top: 16px;
+}
+.paper h1 {
+  font-size: clamp(23px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1.18;
+}
+.paper h2 {
+  font-size: 19px;
+  font-weight: 650;
+  margin: 18px 0 9px;
+}
+.paper h3 {
+  font-size: 16px;
+  font-weight: 650;
+  display: inline;
+}
+.lead {
+  font-size: 17px;
+  line-height: 1.55;
+  color: #355652;
+}
+.paper table {
+  font-size: 13px;
+  min-width: 620px;
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+.paper th,
+.paper td {
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #dde6e5;
+  padding: 8px 10px;
+}
+.paper th {
+  font-weight: 600;
+}
+.paper thead {
+  background: #ecf4f2;
+}
+.subtitle {
+  font-size: 13px;
+  color: #486963;
+  margin-bottom: 9px;
+}
+.problem,
+.positive,
+.step {
+  padding: 14px 18px;
+  border-radius: 7px;
+  background: #fff6e6;
+}
+.problem p,
+.positive p {
+  margin-top: 4px;
+}
+.positive {
+  background: #ecf6ef;
+}
+.step {
+  background: #eef3fa;
+}
+.paper b {
+  display: inline-block;
+  vertical-align: middle;
+  color: #285754;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+  font-size: 10px;
+  margin-right: 14px;
+}
+.tools,
+.bar,
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tools {
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+.tools span {
+  font-size: 12px;
+  color: #2b625d;
+  margin-right: auto;
+}
+.tools span[data-check="true"] {
+  color: #934607;
+}
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f6faf8;
+  padding: 10px 0;
+  justify-content: flex-end;
+}
+.bar label {
+  margin-right: auto;
+  font-weight: 650;
+}
+.work button,
+.work a {
+  font: 600 13px/1.35 system-ui;
+  color: #285754;
+  border-radius: 7px;
+  border: 1px solid #b6cec8;
+  padding: 7px 11px;
+  background: white;
+  cursor: pointer;
+}
+.work button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.work button:hover:not(:disabled) {
+  border-color: #1e645b;
+}
+.work button.primary {
+  background: #155f55;
+  color: white;
+  border-color: #155f55;
+}
+.work dialog {
+  margin: auto;
+  border-radius: 14px;
+  padding: 25px;
+  max-width: min(95vw, 550px);
+  width: 100%;
+  max-height: 87vh;
+  overflow: auto;
+  color: #193836;
+}
+.work dialog::backdrop {
+  background: #102e2a77;
+}
+.work dialog h2 {
+  font-size: 21px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.work dialog label {
+  display: block;
+  margin-top: 10px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.work dialog textarea,
+.work input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #b6cec8;
+  font-weight: 400;
+  border-radius: 5px;
+  display: block;
+  margin-top: 3px;
+}
+.work .buttons {
+  margin-top: 14px;
+}
+.work .editing {
+  padding: 12px;
+  border: 1px dashed #c0d6d1;
+  border-radius: 10px;
+}
+.work .notice {
+  padding: 10px;
+  color: #804716;
+  background: #fff6e6;
+  margin: 8px 0;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .paper header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .paper header span {
+    margin-left: 0;
+  }
+  .work button {
+    padding: 6px 8px;
+  }
+  .tools span {
+    width: 100%;
+  }
+}
