@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: bold, fontSize: 13, marginBottom: 5 },
   footer: {
     position: "absolute",
-    bottom: 22,
+    top: 795,
     left: 38,
     right: 38,
     borderTop: "0.6pt solid #afc6be",

@@ -113,3 +113,38 @@ it("flags changed figures, companies, units and advisor additions without suppre
   );
   expect(validSheet(sources, { ...sheet, edits: edits.slice(1) })).toBe(false);
 });
+it("matches a restated first-page absence and the customer's own offer count", () => {
+  const lead = {
+    ...sources[1],
+    text: [
+      "You were #4 in the local results for “best Plumber Fresno” and your website was not seen on the sampled first page.",
+    ],
+  };
+  const comparison = {
+    ...sources[3],
+    text: [...sources[3].text, "Discount offers", "6", "7"],
+  };
+  const evidence = [lead, sources[2], comparison];
+  const item = original(lead);
+  item.text = [
+    "For “best Plumber Fresno”, you appeared fourth in the sampled local results. Your website wasn’t on the first page of organic results for that search.",
+  ];
+  expect(warnings(evidence, item)).toEqual([]);
+  item.text = [item.text[0].replace("local results", "Google Maps")];
+  expect(warnings(evidence, item).join()).toContain("#6");
+  const extra = {
+    id: "advisor:issue:" + crypto.randomUUID(),
+    hidden: false,
+    text: [
+      "Check offers",
+      "We found six discount offers in the pages checked.",
+      "Help visitors choose.",
+      "Explain terms.",
+    ],
+  };
+  expect(warnings(evidence, extra)).toEqual([
+    "Added by advisor — verify this statement.",
+  ]);
+  extra.text[1] = "We found seven discount offers in the pages checked.";
+  expect(warnings(evidence, extra).join()).toContain("figure");
+});

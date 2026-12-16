@@ -141,6 +141,16 @@ export function warnings(sources: Source[], edit: Edit): string[] {
     if (rank && src?.kind === "lead" && !channel)
       warn("Check the ranking channel.");
     const saved = numbers(original);
+    // Only use the customer's exact metric, never a coincidentally equal
+    // number in another row or competitor column.
+    if (
+      customKind(edit.id) &&
+      !referenced.length &&
+      /\b(?:we found|your website has)\b.*\bdiscount offers?\b/.test(value)
+    ) {
+      const count = metrics.find((row) => row[0] === "Discount offers")?.[1];
+      if (count && /^\d+$/.test(count)) saved.push(count);
+    }
     const changed = numbers(line).some((n) => {
       const j = saved.indexOf(n);
       if (j < 0) return true;
@@ -157,9 +167,20 @@ export function warnings(sources: Source[], edit: Edit): string[] {
         ))
     )
       warn("A figure, unit or lower bound differs from the evidence.");
+    const absenceRephrased =
+      src?.kind === "lead" &&
+      /\bwas(?:n[’']t| not) on the first page of organic results\b/.test(
+        value,
+      ) &&
+      search.some(
+        (row) =>
+          value.includes(norm("“" + row[0] + "”")) &&
+          /^Not seen on the sampled first page\b/i.test(row[3]),
+      );
     if (
       /not assessed|not seen/i.test(before) &&
-      !/not assessed|not seen/i.test(line)
+      !/not assessed|not seen/i.test(line) &&
+      !absenceRephrased
     )
       warn("The sample did not establish this result.");
     if (/reviews?/.test(value)) {

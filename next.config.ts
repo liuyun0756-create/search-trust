@@ -8,6 +8,11 @@ export const SHARE_SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
+    "/api/v2/cases/*/reports/*/presentation": [
+      "./public/fonts/capability/ReportSans-Regular.ttf",
+      "./public/fonts/capability/ReportSans-Bold.ttf",
+      "./public/fonts/capability/OFL.txt",
+    ],
     "/api/share/pdf": [
       "./public/fonts/capability/*.ttf",
       "./public/fonts/capability/OFL.txt",
