@@ -8,10 +8,10 @@ export async function saveCapabilityPdf(response:Response) {
     const data=await response.json().catch(()=>null);throw new Error(data?.error??"PDF download failed. Please retry.");
   }
   const url=URL.createObjectURL(await response.blob());
-  const anchor=document.createElement("a");anchor.href=url;anchor.download="SearchTrust-Approved-Report.pdf";
+  const anchor=document.createElement("a");anchor.href=url;anchor.download=response.headers.get("content-disposition")?.includes('filename="Client-Report-')?(response.headers.get("content-disposition")?.includes("proof.pdf")?"Client-Report-proof.pdf":"Client-Report.pdf"):"SearchTrust-Approved-Report.pdf";
   document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
 }
-export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pathPrefix=""}:{caseId:string;reportId:string;revision:number;approved:boolean;pathPrefix?:string}) {
+export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pathPrefix="",whiteLabel=false}:{whiteLabel?:boolean;caseId:string;reportId:string;revision:number;approved:boolean;pathPrefix?:string}) {
   const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
   const [shares,setShares]=useState<Share[]>([]),[shareUrl,setShareUrl]=useState("");
   const [agency,setAgency]=useState(""),[client,setClient]=useState(""),[footer,setFooter]=useState(""),[logo,setLogo]=useState("");
@@ -40,7 +40,7 @@ export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pat
   return <section aria-label="Approved report delivery" className="mx-auto my-6 max-w-4xl space-y-4 rounded-2xl border border-[#dce6d9] bg-white p-5">
     <h2 className="font-semibold">Deliver the reviewed report</h2>
     <p className="text-sm">{approved?`PDF and new links use approved revision ${revision}.` : "Approve the latest saved content before downloading a client PDF or creating a new link."} Existing links keep their original approved version until they expire or you revoke them.</p>
-    <details><summary className="cursor-pointer text-sm font-medium">Optional PDF branding</summary>
+    {!whiteLabel && <details><summary className="cursor-pointer text-sm font-medium">Optional PDF branding</summary>
       <p className="my-3 text-xs">Applies only to this download, not online shares. SearchTrust identification remains.</p>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Your name or business<input className="mt-1 w-full rounded border p-2" value={agency} maxLength={120} onChange={e=>setAgency(e.target.value)}/></label>
@@ -48,7 +48,7 @@ export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pat
         <label className="text-sm">Footer note<input className="mt-1 w-full rounded border p-2" value={footer} maxLength={240} onChange={e=>setFooter(e.target.value)}/></label>
         <label className="text-sm">Logo · PNG/JPEG, up to 1 MB<input className="mt-1 block w-full" type="file" accept="image/png,image/jpeg" onChange={e=>selectLogo(e.target.files?.[0])}/></label>
       </fieldset>
-    </details>
+    </details>}
     <div className="flex flex-wrap gap-3">
       <button className={button} disabled={!ready||busy||logoLoading||!approved} onClick={()=>void run(async()=>{
         await saveCapabilityPdf(await fetch(`${base}/client-pdf`,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedRevision:revision,branding:{agency_name:agency,client_name:client,footer_note:footer,agency_logo_data:logo}})}));

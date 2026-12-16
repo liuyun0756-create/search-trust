@@ -4,6 +4,7 @@ import {clientLandingComparison} from "@/lib/report-capability/landing-page-comp
 import {GBP_LABELS,clientGbpComparison} from "@/lib/report-capability/gbp-comparison";
 import {clientKeywordVisibility} from "@/lib/report-capability/keyword-visibility";
 import {clientActions} from "@/lib/report-capability/action-visibility";
+import {PresentationPDF} from "./PresentationPDF";
 import React from "react";
 import { Document, Image, Page, StyleSheet, Text, View, Svg, Path } from "@react-pdf/renderer";
 import type { ApprovedCapabilityDelivery } from "@/lib/report-capability/delivery";
@@ -49,6 +50,7 @@ function Footer({ delivery, note }: { delivery: ApprovedCapabilityDelivery; note
 
 /** Pure renderer of one approved projection. No report rewording or fetching. */
 export function CapabilityReportPDFDocument({ delivery, branding }: { delivery: ApprovedCapabilityDelivery; branding?: EffectiveBranding }) {
+  if(delivery.presentation)return PresentationPDF(delivery.presentation);
   const d = {...delivery.document,actions:clientActions(delivery.document.actions)};
   const reasons=d.possibleReasons ? clientPossibleReasons(d.possibleReasons) : undefined;
   const landing=d.landingPageComparison ? clientLandingComparison(d.landingPageComparison) : undefined;

@@ -4,6 +4,8 @@ import { canonicalDigest, canonicalJsonText } from "../verified-analysis-v22/dig
 import { validateReportV22 } from "../report-v22/validate";
 import { validateAnalysisManifest, validateBusinessScope, validateCapabilityReport, validateDeliveryRevision, validateSavedIdentity } from "./validate";
 import type { BusinessIdentityV2, CapabilityReport } from "./generated/types";
+import { supportsPresentation } from "./presentation/sources";
+import { verifySnapshot } from "./presentation/store";
 import { buildApprovedCapabilityDelivery, validateSavedCapabilityRevision } from "./delivery";
 import type { ApprovedCapabilityDelivery, SavedCapabilityRevision } from "./delivery";
 import { capabilityWorkspaceItem } from "./workspace";
@@ -198,6 +200,12 @@ export class CapabilityRepository {
     checkError(error);
     if (!data) return null;
     if (!validateSavedCapabilityRevision(data, report) || (revisionId && data.id !== revisionId)) throw new CapabilityPersistenceError("CAPABILITY_INVALID");
+    if (supportsPresentation(report.schema_version)) {
+      const result = await this.db.from("delivery_presentations").select("source_checksum,document_digest,document,edits")
+        .eq("revision_id", data.id).eq("user_id", userId).maybeSingle();
+      checkError(result.error);
+      if (result.data) return {...data, presentation: verifySnapshot(result.data, data.content.source_checksum)};
+    }
     return data;
   }
 }
