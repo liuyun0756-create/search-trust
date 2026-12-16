@@ -138,7 +138,7 @@ it("matches a restated first-page absence and the customer's own offer count", (
     text: [
       "Check offers",
       "We found six discount offers in the pages checked.",
-      "Help visitors choose.",
+      "Customers may need help choosing one.",
       "Explain terms.",
     ],
   };
@@ -147,4 +147,9 @@ it("matches a restated first-page absence and the customer's own offer count", (
   ]);
   extra.text[1] = "We found seven discount offers in the pages checked.";
   expect(warnings(evidence, extra).join()).toContain("figure");
+});
+it("checks top-three statements against the named query and channel", () => {
+  const lead = original(sources[1]);
+  lead.text = ["In the top three in local results for best Plumber Fresno."];
+  expect(warnings(sources, lead).join()).toContain("Saved position: #4");
 });

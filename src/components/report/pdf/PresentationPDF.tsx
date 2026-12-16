@@ -171,7 +171,9 @@ export function PresentationPDF({ brand, blocks }: PublicDocument) {
         ))}
         {brand.signature && <Text style={styles.meta}>{brand.signature}</Text>}
         <View fixed style={styles.footer}>
-          <Text>{brand.name}</Text>
+          <Text style={{ maxWidth: 430 }}>
+            {[brand.name, brand.contact].filter(Boolean).join(" · ")}
+          </Text>
           <Text
             render={({ pageNumber, totalPages }) =>
               `${pageNumber} / ${totalPages}`

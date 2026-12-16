@@ -250,10 +250,12 @@ export function InlineEditor({
     [message, say] = useState("");
   const [preview, review] = useState<Check | null>(null),
     [ack, confirmOmission] = useState(false);
+  const reloading = useRef(false);
   const attempt = useRef<string | null>(null);
   useEffect(() => {
     if (!dirty) return;
     const guard = (e: BeforeUnloadEvent) => {
+      if (reloading.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -345,8 +347,8 @@ export function InlineEditor({
       }
       if (operation === "approve") {
         attempt.current = null;
-        mark(false);
-        setTimeout(() => window.location.reload(), 50);
+        reloading.current = true;
+        window.location.reload();
         return;
       }
       if (asDefault) setAccount(sheet.brand);
@@ -358,7 +360,7 @@ export function InlineEditor({
     } catch {
       say("Connection interrupted. Try again; your edits are still here.");
     } finally {
-      lock(false);
+      if (!reloading.current) lock(false);
     }
   }
   const doc =

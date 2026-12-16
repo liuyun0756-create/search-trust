@@ -38,7 +38,7 @@ import { original } from "@/lib/report-capability/presentation/model";
 import { accountBrand } from "@/lib/report-capability/presentation/store";
 
 export async function generateMetadata({searchParams}:{searchParams:Promise<{view?:string}>}):Promise<Metadata>{
- if ((await searchParams).view==="client") return {title:{absolute:"Local SEO report"}, robots:{index:false,follow:false}, openGraph:null,twitter:null};
+ if ((await searchParams).view==="client") return {title:{absolute:"Local SEO report"}, description:"Private local SEO report", icons:{icon:[]},alternates:null,keywords:[],robots:{index:false,follow:false}, openGraph:null,twitter:null};
  return {
   title: "Local SEO Intelligence Report | SearchTrust",
   description: "A private SearchTrust v2.2 evidence-backed local search report.",

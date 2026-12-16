@@ -47,7 +47,10 @@ export async function preparePresentation(
   const notes = sheet.edits.flatMap((e, index) =>
     e.hidden
       ? []
-      : warnings(sources, e).map((note) => `Block ${index + 1}: ${note}`),
+      : warnings(sources, e).map(
+          (note) =>
+            `Block ${index + 1} · ${sources.find((s) => s.id === e.id)?.kind ?? "advisor"}: ${note}`,
+        ),
   );
   const snapshot: Snapshot = {
     document,
