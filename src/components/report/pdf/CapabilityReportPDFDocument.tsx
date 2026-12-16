@@ -64,6 +64,7 @@ export function CapabilityReportPDFDocument({ delivery, branding }: { delivery: 
       <Page size="A4" style={styles.page} wrap>
         {brand?.agencyLogoData ? <Image src={brand.agencyLogoData} style={styles.logo}/> : null}
         <Copy style={styles.heading}>{overview.title}</Copy>
+        {overview.lead && <Copy>{overview.lead}</Copy>}
         {overview.issues.length > 0 && <View>
           <Copy style={styles.section}>Priority issues</Copy>
           {overview.issues.map(issue => <View key={issue.title} style={styles.card} wrap={false}>
@@ -71,8 +72,22 @@ export function CapabilityReportPDFDocument({ delivery, branding }: { delivery: 
             <Copy>{issue.problem}</Copy><Copy>{issue.importance}</Copy><Copy>{issue.remedy}</Copy>
           </View>)}
         </View>}
+        {!!overview.positions?.length && <View>
+          <Copy style={styles.section}>Your position in search</Copy>
+          {overview.localEdge && <Copy>{overview.localEdge}</Copy>}
+          {overview.positions.map(row => <View key={row.query} wrap={false}>
+            <Copy style={styles.title}>{row.query}</Copy>
+            <Copy>{`Local results: ${row.local}${row.edge ? " · Just outside the top three" : ""} | Google Maps: ${row.maps} | Organic search: ${row.organic}`}</Copy>
+            {row.pageOne && <Copy>{`Also on page one: ${row.pageOne}`}</Copy>}
+          </View>)}
+        </View>}
+        {!!overview.strengths?.length && <View>
+          <Copy style={styles.section}>What’s working</Copy>
+          {overview.strengths.map(strength => <Copy key={strength}>{strength}</Copy>)}
+        </View>}
         {overview.comparison && <View>
           <Copy style={styles.section}>Business comparison</Copy>
+          {overview.profileScope && <Copy>{overview.profileScope}</Copy>}
           {[{label:"Measure", values:overview.comparison.businesses}, ...overview.comparison.rows].map(row =>
             <View key={row.label} wrap={false} style={{flexDirection:"row", borderBottomWidth:0.5, borderBottomColor:"#DDE6DB"}}>
               <Text style={{flex:1, padding:4, fontFamily:"CapabilitySansBold"}}>{clean(row.label)}</Text>

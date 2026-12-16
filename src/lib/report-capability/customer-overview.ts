@@ -1,5 +1,6 @@
 import type { CapabilityReport, DeliveryRevision } from "./generated/types";
 import { gbpComparisonView, GBP_LABELS } from "./gbp-comparison";
+import { narrativeCopy, reviewGapFact } from "./customer-narrative";
 import { readerTarget } from "./reader-copy";
 
 const issueCopy = {
@@ -50,20 +51,55 @@ function reviewDifference(report: CapabilityReport) {
 }
 
 export function customerOverview(report: CapabilityReport, visibleActions: ReadonlyArray<Pick<DeliveryRevision["actions"][number], "id">>) {
-  const issueEntries = priorities.filter(family => visibleActions.some(action => action.id.startsWith(`ac_${family}_`)))
+  const narrative = report.customer_narrative;
+  const pageFixes = narrative?.page_issues.filter(issue => issue.impact_tier > 0) ?? [];
+  const reviewGap = narrative ? reviewGapFact(narrative) : "";
+  const ordered = narrative ? [...priorities].sort((a, b) => {
+    const impact = (family: typeof a) => {
+      if (family === "restore_site") return pageFixes[0]?.impact_tier ?? 0;
+      if (family === "review_market") return reviewGap
+        || narrative.search_rows.some(row => row.organic.status === "not_detected") ? 3 : 1;
+      if (family === "align_public_gbp") return 4;
+      return 2;
+    };
+    return impact(b) - impact(a);
+  }) : priorities;
+  const issueEntries = ordered.filter(family => (family === "review_market" && reviewGap)
+    || visibleActions.some(action => action.id.startsWith(`ac_${family}_`)))
+    .filter(family => !narrative || family !== "restore_site" || pageFixes.length > 0)
     .slice(0, 3).map(family => {
       const [title, problem, importance, remedy] = issueCopy[family];
-      const comparison = family === "review_market" ? reviewDifference(report) : null;
+      const comparison = family !== "review_market" ? null : reviewGap ? {
+        title: "You have fewer reviews than comparable businesses",
+        problem: reviewGap.replace(/^you /, "You ") + ".",
+        nextStep: "Ask recent customers for a Google review and reply to every review.",
+      } : reviewDifference(report);
+      const page = family === "restore_site" ? pageFixes[0] : undefined;
+      const issueRemedy = page?.http_status === 404
+        ? "Restore the page, or redirect it to the closest working service page."
+        : page?.http_status
+          ? "Fix the HTTP error and verify the page opens."
+          : narrative && comparison ? comparison.nextStep : remedy;
+      const label = page ? page.target_label.replace(/\s+/g, " ").trim() : "";
+      const target = page ? `${label} (${page.target_path})` : "";
+      const duplicatePaths = narrative && family === "differentiate_titles" ? report.actions
+        .filter(action => action.id.startsWith("ac_differentiate_titles_"))
+        .flatMap(action => action.target.split("\n")).flatMap(value => {
+          try {
+            const url = new URL(value);
+            return url.origin === new URL(report.input_manifest.business.site_url).origin ? [url.pathname] : [];
+          } catch { return []; }
+        }).filter((path, index, paths) => paths.indexOf(path) === index).slice(0, 2) : [];
       return {
         issue: {
-          title: comparison?.title ?? title,
-          problem: comparison?.problem ?? problem,
+          title: page ? `Fix access to ${label}` : comparison?.title ?? title,
+          problem: page ? `Your ${target} page ${page.http_status ? `returned HTTP ${page.http_status}` : "asked search engines to leave it out"} when checked.` : duplicatePaths.length > 1 ? `${list.format(duplicatePaths)} used the same page title when checked.` : comparison?.problem ?? problem,
           importance: comparison
             ? "The difference may be one reason customers choose a competitor, though the sample cannot establish why businesses rank differently."
             : importance,
-          remedy,
+          remedy: issueRemedy,
         },
-        nextStep: comparison?.nextStep ?? remedy,
+        nextStep: comparison?.nextStep ?? issueRemedy,
       };
     });
   const gbp = report.gbp_comparison && gbpComparisonView(report.gbp_comparison, true);
@@ -71,26 +107,42 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
   const table = coreMetrics.map(metric => ({
     label: metric === "latest_review" ? "Most recent review" : GBP_LABELS[metric],
     values: businesses.map((row, index) => {
+      const profile = index === 0 && (metric === "rating" || metric === "review_count")
+        ? narrative?.customer_profile[metric] : undefined;
+      if (index === 0 && narrative && (metric === "rating" || metric === "review_count"))
+        return profile ? (metric === "rating" ? profile.value.toFixed(1) : number.format(profile.value)) : "Not assessed";
       const value = report.gbp_comparison?.rows[index]?.metrics[metric];
       if (value?.status !== "observed") return "Not assessed";
+      if (narrative && metric === "rating" && typeof value.value === "number") return value.value.toFixed(1);
+      if (narrative && metric === "reviews_90d" && value.value === 0) return "None in the sample";
       if (metric === "review_count" && typeof value.value === "number") return number.format(value.value);
       return row.metrics.find(item => item.key === metric)?.text ?? "Not assessed";
     }),
   }));
-  const pages = pageMetrics.map(([metric, label]) => ({
-    label,
-    values: businesses.map((_, index) => {
-      const value = report.landing_page_comparison?.rows[index]?.metrics[metric];
-      if (value?.status === "observed" && typeof value.count === "number") return number.format(value.count);
-      return value?.reason === "not_observed_in_saved_sample" ? "Not found in sample" : "Not assessed";
-    }),
-  }));
+  const pages = pageMetrics.flatMap(([metric, label]) => {
+    const observedCount = businesses.filter((_, index) =>
+      report.landing_page_comparison?.rows[index]?.metrics[metric]?.status === "observed").length;
+    if (narrative && observedCount < 2) return [];
+    return [{
+      label,
+      values: businesses.map((_, index) => {
+        const value = report.landing_page_comparison?.rows[index]?.metrics[metric];
+        if (value?.status === "observed" && typeof value.count === "number") return number.format(value.count);
+        if (narrative) {
+          const measured = narrative.content_samples[index]?.metrics[metric];
+          return measured?.status === "not_seen" ? `Not seen in the ${measured.coverage.pages_checked} pages checked` : "Not assessed";
+        }
+        return value?.reason === "not_observed_in_saved_sample" ? "Not found in sample" : "Not assessed";
+      }),
+    }];
+  });
   return {
+    ...(narrative ? narrativeCopy(report, narrative) : {}),
     title: readerTarget(report.title),
     issues: issueEntries.map(entry => entry.issue),
     comparison: businesses.length ? {
       businesses: businesses.map(row => row.name),
-      rows: [...table, ...pages],
+      rows: [...table.filter(row => !narrative || row.values.some(value => value !== "Not assessed")), ...pages],
     } : null,
     nextSteps: issueEntries.map(entry => entry.nextStep),
   };
