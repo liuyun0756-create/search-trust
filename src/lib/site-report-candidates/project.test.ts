@@ -40,7 +40,7 @@ describe("Controlled site candidate projection", () => {
     expect(item.context).toContain("1 credit; it is not refunded");
   });
   it("does not replace the public sample page or relax its current entry restriction", () => {
-    const page = readFileSync("src/app/sample-report/page.tsx", "utf8");
+    const page = readFileSync("src/app/(app)/sample-report/page.tsx", "utf8");
     expect(page).toContain("<SampleReportsV22");
     expect(page).not.toContain("ReleaseReportPreview");
     expect(readFileSync("src/components/sampleReport/SampleReportsV22.tsx", "utf8")).toContain("Direct service-only setup is not available yet.");
