@@ -1,5 +1,7 @@
 "use client";
 
+import {profileConflict} from "@/lib/preflight-v22/domain-conflict";
+
 import { AlertCircle, ArrowRight, CheckCircle2, Globe2, HelpCircle, MapPin, MapPinned, MinusCircle, PencilLine, SearchCheck, Store } from "lucide-react";
 import { FormEvent, useState } from "react";
 
@@ -45,14 +47,16 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
   const [location, setLocation] = useState(initialPrimaryLocation?.display_name ?? "");
   const [marketName, setMarketName] = useState(initialTargetMarket?.display_name ?? "");
   const [gbpUrl, setGbpUrl] = useState(initialConfirmation?.business_identity.public_gbp_url ?? candidate?.business.public_gbp_url ?? submittedGbpUrl ?? "");
-  const [gbpError, setGbpError] = useState<string | null>(null);
+  const [validationError, setGbpError] = useState<string | null>(null);
+  const conflict = profileConflict(preflight, gbpUrl);
+  const gbpError = validationError ?? conflict;
 
   const primaryLocationBase = initialPrimaryLocation;
   const targetMarketBase = initialTargetMarket;
   const comparisons = candidate?.field_comparisons ?? [];
   const exactMatches = comparisons.filter((comparison) => displayStatus(comparison) === "exact_match").length;
   const hasMissingEvidence = comparisons.some((comparison) => displayStatus(comparison) === "error");
-  const hasConflict = comparisons.some((comparison) => displayStatus(comparison) === "not_matched");
+  const hasConflict = Boolean(conflict) || comparisons.some((comparison) => displayStatus(comparison) === "not_matched");
   const hasPartialMatch = comparisons.some((comparison) => displayStatus(comparison) === "partial_match");
   const verdict = !candidate
     ? { label: "Manual confirmation required", detail: "No complete public identity was formed automatically. Confirm every Case field below and provide a traceable GBP listing.", tone: "attention" as const }
@@ -100,6 +104,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
       return;
     }
     setGbpError(null);
+    if (conflict) return;
     const primaryLocation = market(location, primaryLocationBase);
     onConfirm({
       business_identity: {

@@ -17,6 +17,7 @@ export interface ProspectWorkflowRepository {
     branch?:{confirmationId:string;publicGbpUrl:string|null};
     keywords?:{queries:string[];planningRevision:number;scope:KeywordScope};
   }): Promise<ProspectWorkflowReservation>;
+  matchesMarket?(userId:string,caseId:string,market:KeywordScope["target_market"]):Promise<boolean>;
   hasReservation?(userId:string,caseId:string,workflowId:string,discoveryJobId:string):Promise<boolean>;
   canResumeLegacy?(userId:string,caseId:string,workflowId:string):Promise<boolean>;
   ownsDiscovery(userId: string, discoveryJobId: string): Promise<boolean>;
@@ -31,6 +32,14 @@ export class ProspectWorkflowPersistenceError extends Error {
 
 export class SupabaseProspectWorkflowRepository implements ProspectWorkflowRepository {
   constructor(private readonly db: SupabaseClient) {}
+
+  async matchesMarket(userId:string, caseId:string, market:KeywordScope["target_market"]) {
+    const {data,error} = await this.db.from("client_cases").select("target_market")
+      .eq("id",caseId).eq("user_id",userId).eq("status","active").maybeSingle();
+    if (error) throw new ProspectWorkflowPersistenceError();
+    // Same exact JSON comparison as the manifest binding, before money moves.
+    return !!data && canonicalJsonText(data.target_market) === canonicalJsonText(market);
+  }
 
   async recover(userId: string, workflowId: string) {
     const { data, error } = await this.db.from("workflow_charges")

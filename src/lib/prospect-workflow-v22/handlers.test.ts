@@ -153,3 +153,17 @@ describe("search allowance before any Prospect charge", () => {
     expect(checkSearchAllowance).toHaveBeenCalledTimes(1);
   });
 });
+
+it("rejects a stale Case market before allowance, debit or discovery", async()=>{
+ const repo={reserve:vi.fn(),ownsDiscovery:vi.fn(),matchesMarket:vi.fn(async()=>false)};
+ const checkSearchAllowance=vi.fn(),submit=vi.fn();
+ const handler=createProspectWorkflowHandlers({...dependencies(repo,submit),keywordsEnabled:()=>true,checkSearchAllowance});
+ const req=request();req.headers.set("x-searchtrust-keyword-planning-revision","2");
+ const res=await handler.POST(req,{params:Promise.resolve({id:caseId})});
+ expect(res.status).toBe(409);
+ expect(await res.text()).toContain("CASE_MARKET_MISMATCH");
+ expect(repo.matchesMarket).toHaveBeenCalledWith(expect.any(String),caseId,market);
+ expect(checkSearchAllowance).not.toHaveBeenCalled();
+ expect(repo.reserve).not.toHaveBeenCalled();
+ expect(submit).not.toHaveBeenCalled();
+});

@@ -1,5 +1,9 @@
 "use client";
 
+import {profileConflict} from "@/lib/preflight-v22/domain-conflict";
+import {supportsIndustry} from "@/lib/target-keywords/industry";
+import {sameTargetMarket} from "@/lib/report-v22/normalization";
+
 import { Check, LockKeyhole, RotateCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +73,7 @@ function planningBlockedMessage(status: PlanningStatus) {
   }
 }
 
-export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,industryEnabled=false}:{industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
+export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,industryEnabled:industryAccountEnabled=false}:{industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
   const [draft, setDraft] = useState<NewCaseDraft>(() => createNewCaseDraft(undefined,undefined,{target_keywords_enabled:keywordsEnabled}));
   const [editingKeywordScope,setEditingKeywordScope]=useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -96,6 +100,8 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
   const keywordMode=keywordsEnabled&&draft.schema_version===KEYWORD_DRAFT_SCHEMA_VERSION&&draft.goal==="win_new_client";
   const planningActive=planningEnabled||keywordMode;
   const keywordScope=useMemo<KeywordScope|null>(()=>draft.business_confirmation?{primary_service:draft.business_confirmation.primary_service,target_market:draft.business_confirmation.target_market}:null,[draft.business_confirmation]);
+  const industryEnabled = industryAccountEnabled && !!keywordScope && supportsIndustry(keywordScope);
+  const [existing, setExisting] = useState<{id:string;market:KeywordScope["target_market"]}|null>(null);
   const keywordProblem=keywordMode&&(!draft.target_keywords?.binding||!checkedKeywordQueries(draft.target_keywords.items.map(k=>k.query),industryEnabled?10:5))
     ?"Confirm and save the target keywords before continuing. Return to step 2."
     :keywordMode&&draft.discovery_keywords&&(JSON.stringify(draft.target_keywords?.items.map(k=>k.query))!==JSON.stringify(draft.discovery_keywords.queries)||(planning.ready&&JSON.stringify(planning.keywordQueries)!==JSON.stringify(draft.discovery_keywords.queries)))
@@ -197,6 +203,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
   const saveCase = useCallback(async (): Promise<string | null> => {
     if (savingCase.current || !draft.business_confirmation) return null;
     savingCase.current = true;
+    setExisting(null);
     setPaymentHandoff({ status: "saving_case", caseId: null, message: "Saving this confirmed Case before analysis…" });
     try {
       const scope = draft.business_confirmation;
@@ -242,6 +249,19 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
           return draft.draft_case_id;
         }
         if (payload?.error?.code === "CASE_ALREADY_EXISTS" && payload.error.status === "active" && isUuid(payload.error.case_id)) {
+          if (keywordMode) {
+            const savedResponse = await authenticatedFetch("/api/v2/cases/" + encodeURIComponent(payload.error.case_id));
+            const saved = savedResponse.ok ? await savedResponse.json() : null;
+            if (!saved?.target_market || saved.id !== payload.error.case_id || saved.status !== "active") {
+              setPaymentHandoff({status:"error", caseId:null, message:"Could not verify the saved Case market. Retry before starting."});
+              return null;
+            }
+            if (!sameTargetMarket(scope.target_market, saved.target_market)) {
+              setExisting({id:saved.id, market:saved.target_market});
+              setPaymentHandoff({status:"ready",caseId:null,message:"Confirm this Case’s saved market before choosing keywords."});
+              return null;
+            }
+          }
           setPaymentHandoff({ status: "ready", caseId: payload.error.case_id,
             message: "Existing Case found for this business. Starting a new Prospect workflow uses 1 credit." });
           return payload.error.case_id;
@@ -265,7 +285,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
     } finally {
       savingCase.current = false;
     }
-  }, [authenticatedFetch, draft.business_confirmation, draft.draft_case_id, draft.goal]);
+  }, [authenticatedFetch, draft.business_confirmation, draft.draft_case_id, draft.goal, keywordMode]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !(draft.stage === "prospect_start"||(keywordMode&&draft.stage==="business_confirmation"&&draft.business_confirmation)) || draft.prospect_workflow_id) return;
@@ -526,6 +546,11 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
 
   async function startDiscovery(confirmation: BusinessConfirmation, supplements: string[] = []) {
     if (branchSaving) return;
+    const conflict = profileConflict(draft.preflight, draft.branch_confirmation?.public_gbp_url ?? confirmation.business_identity.public_gbp_url);
+    if (!draft.prospect_workflow_id && conflict) {
+      setHandoffMessage(conflict);
+      return;
+    }
     if (!draft.prospect_workflow_id && draft.branch_confirmation &&
         (draft.branch_confirmation.case_id !== paymentHandoff.caseId || Date.parse(draft.branch_confirmation.expires_at)<=Date.now())) {
       setDraft(current=>({...current,branch_confirmation:null}));
@@ -608,6 +633,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
   }
 
   function confirmBusiness(confirmation: BusinessConfirmation) {
+    setExisting(null);
     setEditingKeywordScope(false);
     if(keywordMode)setPaymentHandoff({status:"saving_case",caseId:null,message:"Saving this confirmed Case. Target keywords are confirmed next, before any credit is used."});
     setDraft((current) => reduceWorkspaceState(current, { type: keywordMode?"CONFIRM_SCOPE_FOR_KEYWORDS":"CONFIRM_BUSINESS", confirmation }));
@@ -730,7 +756,17 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
             {draft.stage === "preflight_running" && <PreflightStatus kind="loading" title="Checking the public evidence surface" message="We’re resolving the business website, public profile, service, market, and available analysis modules." />}
             {draft.stage === "preflight_failed" && <PreflightStatus kind="error" title="Preflight needs attention" message={draft.preflight_error?.message ?? "The public data check could not be completed."} onRetry={() => void startPreflight({ goal: draft.goal, site_url: draft.site_url, gbp_url: draft.gbp_url })} />}
             {draft.stage === "business_confirmation" && draft.preflight && (!keywordMode||!draft.business_confirmation||editingKeywordScope) && <BusinessMatchStep key={draft.preflight.preflight_id} preflight={draft.preflight} submittedGbpUrl={draft.gbp_url} initialConfirmation={draft.business_confirmation} onConfirm={confirmBusiness} onEditSource={() => setDraft((current) => reduceWorkspaceState(current, { type: "CHANGE_SOURCE", goal: current.goal, site_url: current.site_url, gbp_url: current.gbp_url }))} />}
-            {keywordMode&&draft.stage==="business_confirmation"&&draft.preflight&&keywordScope&&draft.business_confirmation&&!editingKeywordScope?<TargetKeywordSetup industry={industryEnabled}
+            {keywordMode&&draft.stage==="business_confirmation"&&draft.preflight&&keywordScope&&draft.business_confirmation&&!editingKeywordScope?existing?<section className="space-y-4">
+              <h2>Check the saved Case market</h2>
+              <p>This Case uses {existing.market.display_name}. Your new check used {keywordScope.target_market.display_name}. No credit has been used.</p>
+              <button type="button" className="btn-primary" onClick={()=>{
+                const confirmation = {...draft.business_confirmation!,target_market:existing.market};
+                setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_SCOPE_FOR_KEYWORDS",confirmation}));
+                setPaymentHandoff({status:"ready",caseId:existing.id,message:"Existing Case selected. Confirm your keywords for the saved market."});
+                setExisting(null);
+              }}>Use saved market: {existing.market.display_name}</button>
+              <button type="button" onClick={()=>setEditingKeywordScope(true)}>Edit scope</button>
+            </section>:<TargetKeywordSetup industry={industryEnabled}
               caseId={paymentHandoff.caseId} profileUrl={draft.business_confirmation.business_identity.public_gbp_url??null} scope={keywordScope} preflight={draft.preflight} value={draft.target_keywords??null}
               onEdit={items=>setDraft(current=>reduceWorkspaceState(current,{type:"EDIT_TARGET_KEYWORDS",items}))}
               onConfirm={value=>setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value}))}
