@@ -142,6 +142,11 @@ export function validateCapabilityReport(value: unknown): CapabilityValidation {
     const industry = value.customer_narrative?.industry;
     if ((value.schema_version === INDUSTRY_REPORT_SCHEMA) !== Boolean(industry) ||
         (!industry && (value.input_manifest.keyword_queries?.length ?? 0)>5))return invalid;
+    if(industry?.map_observations.some(lead=>{
+      const maps=value.customer_narrative?.search_rows.find(r=>r.query===lead.query)?.maps;
+      return maps?.status!=="observed" || maps.position!==lead.customer || lead.position!==1 ||
+        lead.customer<=1 || !/^[0-9]+$/.test(lead.cid) || !lead.display_name.trim();
+    }))return invalid;
     if(industry && (industry.local_leads.some(lead=>{
       const row=value.customer_narrative?.search_rows.find(r=>r.query===lead.query);
       return !row || row[lead.channel].position !== lead.customer || lead.position>=lead.customer || lead.position<1 ||

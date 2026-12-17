@@ -1294,11 +1294,12 @@ begin
   if p_report->>'schema_version' = '2.2.20' then
     if manifest->>'ruleset_version' is distinct from 'v22_capability_public_v26'
        or manifest->>'schema_version' is distinct from 'v22_analysis_input_v15'
+       or jsonb_typeof(narrative#>'{industry,map_observations}') is distinct from 'array'
        or jsonb_typeof(narrative#>'{industry,local_leads}') is distinct from 'array'
        or jsonb_typeof(narrative->'industry') is distinct from 'object'
        or narrative#>'{industry,revision}' is distinct from '1'::jsonb
        or coalesce(narrative#>>'{industry,profile}','') not in ('generic','plumbing_hvac')
-       or ((narrative->'industry') - array['local_leads','revision','profile','mode_hint','services','signals','page_signals','extra_categories','replies']) <> '{}'::jsonb
+       or ((narrative->'industry') - array['map_observations','local_leads','revision','profile','mode_hint','services','signals','page_signals','extra_categories','replies']) <> '{}'::jsonb
     then raise exception 'CAPABILITY_INDUSTRY_INVALID'; end if;
     foreach field_name in array array['signals','extra_categories','replies'] loop
       if jsonb_array_length(narrative->'industry'->field_name) is distinct from coalesce(jsonb_array_length(p_report#>'{gbp_comparison,rows}'),0)
@@ -1334,6 +1335,26 @@ begin
             p.normalized_payload#>>array['competitors',((item->>'peer_index')::int-1)::text,'public_gbp','provider_cid']
           and narrative#>array['search_rows',path[2],item->>'channel','position']=item->'customer'
           and (item->>'customer')::int>(item->>'position')::int
+      ) then raise exception 'CAPABILITY_INDUSTRY_BINDING_INVALID'; end if;
+    end loop;
+    -- An unlinked Maps listing is an observation, not a profile or a table member.
+    for item in select value from jsonb_array_elements(narrative#>'{industry,map_observations}') loop
+      path = string_to_array(split_part(item->>'evidence_ref',':/payload/',2),'/');
+      if not exists(
+        select 1 from jsonb_array_elements(manifest->'snapshots') r
+        join public.data_snapshots s on s.id=(r->>'snapshot_id')::uuid
+        where r->>'source_kind'='serp' and s.case_id=(manifest->>'case_id')::uuid
+          and s.payload_checksum=r->>'payload_checksum'
+          and split_part(item->>'evidence_ref',':',1)=r->>'snapshot_id'
+          and array_length(path,1)=4 and path[1]='query_runs' and path[3]='results'
+          and path[2] ~ '^[0-9]+$' and path[4] ~ '^[0-9]+$'
+          and s.normalized_payload#>>array['query_runs',path[2],'query']=item->>'query'
+          and s.normalized_payload#>path @> jsonb_build_object('provider_cid',item->'cid',
+            'display_name',item->'display_name','position',1,'result_type','maps')
+          and (s.normalized_payload#>path)->>'url' is null
+          and item->>'cid' ~ '^[0-9]+$' and item->'position'='1'::jsonb
+          and narrative#>array['search_rows',path[2],'maps','position']=item->'customer'
+          and (item->>'customer')::int>1
       ) then raise exception 'CAPABILITY_INDUSTRY_BINDING_INVALID'; end if;
     end loop;
     narrative = narrative - 'industry';
@@ -1473,7 +1494,7 @@ begin
     ('public.validate_v22_possible_reasons(jsonb,boolean,text)','dbc87782b034821a4caab92f8585c0be','76810bf55a10337462d2cb37a384bde5','{postgres=X/postgres}'),
     ('public.validate_v22_reassessment_report(jsonb,boolean,text)','7e500d225afde335182b99b8255c958e','31b0c2dc4458f397c00c24ecbe47ba51','{postgres=X/postgres}'),
     ('public.validate_v22_target_keyword_settings(jsonb)','bff6182c7d4ed03e7b96068ee419e14f','35cc9ea07eb51f89886443259f33a952','{postgres=X/postgres,service_role=X/postgres}'),
-    ('public.validate_v24_customer_narrative(jsonb,boolean)','c4d67ccb557eb182aa8396b25b4cf711','383682415ea10e9c872a255c561f3153','{postgres=X/postgres}')
+    ('public.validate_v24_customer_narrative(jsonb,boolean)','8b2e751e4fe5c507edfeada38a74d674','c570e7df932b046790249578c7034a76','{postgres=X/postgres}')
   ) v(signature, body_md5, definition_md5, acl) loop
     if not exists (select 1 from pg_proc p where p.oid=to_regprocedure(expected.signature)
       and md5(p.prosrc)=expected.body_md5 and md5(pg_get_functiondef(p.oid))=expected.definition_md5

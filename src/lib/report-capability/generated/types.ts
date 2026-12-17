@@ -341,6 +341,13 @@ export type PeerIndex = number;
 export type Position = number;
 export type Query = string;
 export type LocalLeads = LocalLead[];
+export type Cid = string;
+export type Customer1 = number;
+export type DisplayName = string;
+export type EvidenceRef2 = string;
+export type Position1 = number;
+export type Query1 = string;
+export type MapObservations = MapObservation[];
 export type ModeHint = "unknown" | "service_area";
 export type PageSignals = string[];
 export type Profile = "generic" | "plumbing_hvac";
@@ -368,16 +375,16 @@ export type RatingLeadOver = number | null;
  */
 export type ReviewGap = [] | [number] | [number, number] | [number, number, number];
 export type ReviewLeadOver = number | null;
-export type EvidenceRef2 = string;
+export type EvidenceRef3 = string;
 export type Kind2 = "same_day_service";
 export type SchemaVersion2 = "customer_narrative_v1";
 export type EvidenceRefs3 = string[];
-export type Position1 = number | null;
+export type Position2 = number | null;
 export type Reason3 = string;
 export type Status4 = "observed" | "not_detected" | "not_checked";
 export type PageOneDirectories = string[];
 export type PageOnePeers = string[];
-export type Query1 = string;
+export type Query2 = string;
 /**
  * @maxItems 10
  */
@@ -615,7 +622,7 @@ export type SnapshotId2 = string;
 export type SourceKind1 = "site" | "serp" | "competitor" | "public_gbp" | "gsc" | "ga4" | "official_gbp" | "rendered";
 export type City1 = string | null;
 export type CountryCode2 = string;
-export type DisplayName = string;
+export type DisplayName1 = string;
 export type Latitude = number | null;
 export type Longitude = number | null;
 export type PostalCode1 = string | null;
@@ -637,7 +644,7 @@ export type CheckedCount = number;
  * @maxItems 100
  */
 export type EvidencePaths = string[];
-export type Position2 = number | null;
+export type Position3 = number | null;
 export type RankSource = ("provider_position" | "response_order") | null;
 export type Reason6 =
   | "observed"
@@ -655,7 +662,7 @@ export type Reason6 =
 export type RecordIds = string[];
 export type Status8 = "observed" | "not_detected" | "not_checked";
 export type UnreadResultsAtLeast = number | null;
-export type Query2 = string;
+export type Query3 = string;
 export type Device = "mobile" | "desktop";
 export type Language = string;
 export type Latitude1 = number | null;
@@ -1265,6 +1272,7 @@ export interface ProfileObservation {
 export interface IndustryComparison {
   extra_categories: ExtraCategories;
   local_leads: LocalLeads;
+  map_observations: MapObservations;
   mode_hint: ModeHint;
   page_signals: PageSignals;
   profile: Profile;
@@ -1284,6 +1292,20 @@ export interface LocalLead {
   peer_index: PeerIndex;
   position: Position;
   query: Query;
+}
+/**
+ * A ranked listing, never a substitute for a bound comparison profile.
+ *
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
+ * via the `definition` "MapObservation".
+ */
+export interface MapObservation {
+  cid: Cid;
+  customer: Customer1;
+  display_name: DisplayName;
+  evidence_ref: EvidenceRef2;
+  position: Position1;
+  query: Query1;
 }
 export interface Services {
   [k: string]: string;
@@ -1314,7 +1336,7 @@ export interface PageIssue {
  * via the `definition` "ServiceObservation".
  */
 export interface ServiceObservation {
-  evidence_ref: EvidenceRef2;
+  evidence_ref: EvidenceRef3;
   kind: Kind2;
 }
 /**
@@ -1327,7 +1349,7 @@ export interface SearchRow {
   organic: SearchPosition;
   page_one_directories: PageOneDirectories;
   page_one_peers: PageOnePeers;
-  query: Query1;
+  query: Query2;
 }
 /**
  * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
@@ -1335,7 +1357,7 @@ export interface SearchRow {
  */
 export interface SearchPosition {
   evidence_refs: EvidenceRefs3;
-  position: Position1;
+  position: Position2;
   reason: Reason3;
   status: Status4;
 }
@@ -1561,7 +1583,7 @@ export interface SnapshotReference {
 export interface TargetMarket1 {
   city?: City1;
   country_code: CountryCode2;
-  display_name: DisplayName;
+  display_name: DisplayName1;
   latitude?: Latitude;
   longitude?: Longitude;
   postal_code?: PostalCode1;
@@ -1599,7 +1621,7 @@ export interface KeywordRow {
   local_pack: KeywordPosition;
   maps: KeywordPosition;
   organic: KeywordPosition;
-  query: Query2;
+  query: Query3;
 }
 /**
  * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
@@ -1608,7 +1630,7 @@ export interface KeywordRow {
 export interface KeywordPosition {
   checked_count: CheckedCount;
   evidence_paths: EvidencePaths;
-  position?: Position2;
+  position?: Position3;
   rank_source?: RankSource;
   reason: Reason6;
   record_ids: RecordIds;
