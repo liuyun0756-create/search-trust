@@ -64,6 +64,13 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
    'Customers might call an earlier listing first.',
    'Check whether your profile describes the service customers searched for.');
  }
+ const observed=profile.map_observations[0];
+ if(!edge&&!lead&&observed){
+   add(75,'local_edge','Protect your visibility on Google Maps',
+    'For “'+observed.query+'”, '+observed.display_name+' was #1 and you were #'+observed.customer+' on Google Maps.',
+    'A customer looking for immediate help may call the first listing before checking the next one.',
+    'Check that your Google profile lists the services available to callers in this area.');
+ }
  const gaps=new Map<string,string[]>();
  profile.extra_categories.forEach((cats,i)=>{
    if(!i||!peers[i])return;

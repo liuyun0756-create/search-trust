@@ -29,3 +29,13 @@ it('leaves service labels out of the white-label frozen document',()=>{
  expect(published.blocks.every(b=>!('service' in b))).toBe(true);
  expect(r.schema_version).toBe('2.2.20');
 });
+it('names a website-less Maps winner without placing it in the comparison table',()=>{
+ const result=validateCapabilityReport(fixture.report);if(!result.ok)throw Error('Invalid fixture');
+ const r=structuredClone(result.report), n=r.customer_narrative!, row=n.search_rows[0];
+ n.search_rows=[row];row.local_pack.status='not_checked';row.local_pack.position=null;
+ row.maps.status='observed';row.maps.position=2;
+ n.industry!.local_leads=[];
+ n.industry!.map_observations=[{query:row.query,cid:'123',position:1,customer:2,display_name:'Example Plumbing',evidence_ref:'example'}];
+ expect( industryIssues(r,[]).find(c=>c.family==='local_edge')?.issue.problem).toContain('Example Plumbing was #1 and you were #2 on Google Maps');
+ expect(JSON.stringify(industryRows(r))).not.toContain('Example Plumbing');
+});

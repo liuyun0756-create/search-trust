@@ -71,8 +71,9 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   const rows = narrative.search_rows.map(row => {
     const lead=narrative.industry?.local_leads.find(l=>l.query===row.query&&l.channel==="maps");
     const peer=lead&&report.gbp_comparison?.rows[lead.peer_index];
+    const listing=narrative.industry?.map_observations.find(l=>l.query===row.query);
     const others = [...row.page_one_peers, ...row.page_one_directories];
-    return { query: row.query, local: position(row.local_pack, "Local results"), maps: position(row.maps, "Google Maps")+(peer?" · "+peer.name+" #"+lead.position:""),
+    return { query: row.query, local: position(row.local_pack, "Local results"), maps: position(row.maps, "Google Maps")+(peer?" · "+peer.name+" #"+lead.position:listing?" · "+listing.display_name+" #"+listing.position:""),
       organic: position(row.organic, "Organic search"),
       pageOne: others.length ? list.format(others) : null,
       edge: row.local_pack.position === 4 || row.local_pack.position === 5,
