@@ -34,3 +34,14 @@ test("creates, resolves and revokes a fragment-only client share without analyti
   await page.goto(shareUrl!);
   await expect(page.getByRole("heading", { name: "This report link is unavailable" })).toBeVisible();
 });
+
+test("public share shell has no login or analytics bootstrap", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("request", request => scripts.push(request.url()));
+  const response = await page.goto("/share#invalid");
+  expect(response?.ok()).toBe(true);
+  const forbidden = /clerk\.|clerk-js|SearchTrustGoogleAnalytics|googletagmanager|google-analytics\.com|posthog\.com/i;
+  expect(await response!.text()).not.toMatch(forbidden);
+  await page.waitForLoadState("networkidle");
+  expect(scripts.join("\n")).not.toMatch(forbidden);
+});

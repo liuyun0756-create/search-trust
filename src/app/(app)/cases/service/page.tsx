@@ -7,7 +7,7 @@ import { isLocalE2ETestMode } from "@/lib/e2e-v22/config";
 import { validateReportV22 } from "@/lib/report-v22";
 import { createServerClient } from "@/lib/supabase";
 import { isFirstServiceSetupEnabled } from "@/lib/first-service-setup/config";
-import { E2E_IDS } from "../../../../e2e/fixtures/ids";
+import { E2E_IDS } from "../../../../../e2e/fixtures/ids";
 
 export const dynamic = "force-dynamic";
 

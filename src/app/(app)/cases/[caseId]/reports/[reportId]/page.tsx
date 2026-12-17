@@ -10,7 +10,7 @@ import { latestDeliveryPlanVersion } from "@/lib/report-delivery/repository";
 import { loadUserReportV22 } from "@/lib/report-v22/server-report";
 import { createServerClient } from "@/lib/supabase";
 import { isLocalE2ETestMode } from "@/lib/e2e-v22/config";
-import { prospectReportFixture, verifiedReportFixture } from "../../../../../../e2e/fixtures/report";
+import { prospectReportFixture, verifiedReportFixture } from "../../../../../../../e2e/fixtures/report";
 import Link from "next/link";
 import { CapabilityRepository } from "@/lib/report-capability/repository";
 import { loadCapabilityOwnerDocument } from "@/lib/report-capability/owner-document";
