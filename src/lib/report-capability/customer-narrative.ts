@@ -37,6 +37,9 @@ export function reviewGapFact(narrative: CustomerNarrative) {
 
 function strengths(report: CapabilityReport, narrative: CustomerNarrative) {
   const values: string[] = [];
+  const responses=narrative.industry?.replies[0]?.split("/").map(Number);
+  if(responses && responses[0]===responses[1] && responses[1]>=5)
+    values.push("All "+responses[1]+" reviews in the sample had a visible owner reply.");
   const rating = narrative.customer_profile.rating;
   const counts = narrative.customer_profile.review_count;
   if (counts && narrative.review_lead_over != null) {
@@ -66,8 +69,10 @@ function strengths(report: CapabilityReport, narrative: CustomerNarrative) {
 
 export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarrative) {
   const rows = narrative.search_rows.map(row => {
+    const lead=narrative.industry?.local_leads.find(l=>l.query===row.query&&l.channel==="maps");
+    const peer=lead&&report.gbp_comparison?.rows[lead.peer_index];
     const others = [...row.page_one_peers, ...row.page_one_directories];
-    return { query: row.query, local: position(row.local_pack, "Local results"), maps: position(row.maps, "Google Maps"),
+    return { query: row.query, local: position(row.local_pack, "Local results"), maps: position(row.maps, "Google Maps")+(peer?" · "+peer.name+" #"+lead.position:""),
       organic: position(row.organic, "Organic search"),
       pageOne: others.length ? list.format(others) : null,
       edge: row.local_pack.position === 4 || row.local_pack.position === 5,
@@ -75,7 +80,8 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   });
   const absent = narrative.search_rows.filter(row => row.organic.status === "not_detected");
   const edge = narrative.search_rows.filter(row => row.local_pack.position === 4 || row.local_pack.position === 5);
-  const first = positionFact(narrative.search_rows);
+  const mapWins=narrative.industry?absent.filter(r=>r.maps.status==="observed"&&r.maps.position===1):[];
+  const first = mapWins.length>=2?"You were #1 on Google Maps for "+list.format(mapWins.map(r=>quote(r.query))):positionFact(narrative.search_rows);
   const positive = strengths(report, narrative);
   const organicGap = absent.length ? `your website was not seen on the sampled first page for ${list.format(absent.map(row => quote(row.query)))}` : "";
   const reviewGap = reviewGapFact(narrative);
@@ -87,7 +93,7 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
     ? `your ${number.format(count.value)} reviews led the comparable sample` : "";
   const second = gap || advantage;
   const lead = first && second
-    ? `${first}, and ${second}.` : first ? `${first}.`
+    ? (mapWins.length===absent.length && mapWins.length===2?first+", yet your site did not appear on the first page of organic results for either search.":`${first}, and ${second}.`) : first ? `${first}.`
       : second ? `${second[0].toUpperCase()}${second.slice(1)}.` : positive[0];
 
   return {

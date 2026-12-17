@@ -27,24 +27,42 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
       'Ask recent customers for honest reviews and respond to the feedback you receive.');
    }else{
     const tier=n.page_issues.find(p=>p.impact_tier>0)?.impact_tier??0;
-    ranked.push({impact:family==='restore_site'?tier>=4?100:15:family==='align_public_gbp'?45:10,card});
+    if(family==='restore_site'){
+      const broken=n.page_issues.filter(p=>p.impact_tier>=5&&p.http_status===404);
+      if(broken.length>1){
+       const labels=broken.slice(0,2).map(p=>p.target_label.replace(/\b[a-z]/g,s=>s.toUpperCase())+" ("+p.target_path+")");
+       card.issue.title="Repair broken links to your services";
+       card.issue.problem=labels.join(" and ")+" returned 404 when checked.";
+       card.issue.remedy=card.nextStep="Point those links to working service pages, or restore the missing pages.";
+      }
+    }
+    ranked.push({impact:family==='restore_site' ?tier>=4?100:15:family==='align_public_gbp'?45:10,card});
    }
  }
  const absent=n.search_rows.filter(r=>r.organic.status==='not_detected');
- const first=absent.find(r=>r.page_one_peers.length)||absent[0];
+ const first=absent.find(r=>/near me/i.test(r.query)&&r.page_one_peers.length)||absent.find(r=>r.page_one_peers.length)||absent[0];
  if(first){
-   const others=first.page_one_peers.slice(0,2);
+   const others=first.page_one_peers.slice(0,3);
    add(90,'organic_gap','Customers searching for “'+first.query+'” may miss you',
-    'Your website was not on the first page of organic results for “'+first.query+'”.'+(others.length?' That page included '+others.join(' and ')+'.':''),
+    'Your website was not on the first page of organic results for “'+first.query+'”.'+(others.length?' That page included '+new Intl.ListFormat('en-US').format(others)+'.':''),
     'Searchers can compare the businesses they see before they ever reach your website.',
     'Check that the most relevant service page explains what you offer, where you work and how to book.');
  }
  const edge=n.search_rows.find(r=>r.local_pack.status==='observed' && [4,5].includes(r.local_pack.position??0));
  if(edge){
+   const ahead=profile.local_leads.find(l=>l.query===edge.query && l.channel==='local_pack');
+   const leader=ahead&&peers[ahead.peer_index];
    add(80,'local_edge','Just outside the first three local results',
-    'For “'+edge.query+'”, your listing was #'+edge.local_pack.position+' in the local results.',
+    'For “'+edge.query+'”, your listing was #'+edge.local_pack.position+' in the local results.'+(leader?' '+leader.name+' appeared at #'+ahead.position+'.':''),
     'Customers who compare only the first three listings may not see you.',
     'Review your Google categories against the services you actually provide.');
+ }
+ const lead=profile.local_leads.find(l=>l.channel==="maps");
+ if(lead&&peers[lead.peer_index]&&!edge){
+  add(75,'local_edge','Compare your Google Maps listing',
+   'For “'+lead.query+'”, '+peers[lead.peer_index].name+' was #'+lead.position+' and you were #'+lead.customer+' on Google Maps.',
+   'Customers might call an earlier listing first.',
+   'Check whether your profile describes the service customers searched for.');
  }
  const gaps=new Map<string,string[]>();
  profile.extra_categories.forEach((cats,i)=>{

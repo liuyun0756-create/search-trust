@@ -31,6 +31,7 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
       <h2 className="text-xl font-semibold">Sampling diagnostics</h2>
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">Customer profile and search evidence</summary>
+        {document.narrativeDetails.industry && <p>{document.narrativeDetails.industry.profile==="generic"?"General profile · no industry playbook matched":"Plumbing & HVAC · service-area assumption unless confirmed otherwise"}</p>}
         <p className="mt-2">{document.narrativeDetails.customer_profile.match_kind.replaceAll("_", " ")}</p>
         {(["rating", "review_count"] as const).map(key => {
           const fact = document.narrativeDetails?.customer_profile[key];
@@ -58,7 +59,7 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
     </section>}
     {document.contactChecks?.length ? <section aria-label="Business details check" className="space-y-3">
       <h2 className="text-xl font-semibold">Business details check</h2>
-      <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{contactCheckLabel(check)}</li>)}</ul>
+      <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{check.field==="address" && check.status==="not_checked" && document.narrativeDetails?.industry?.mode_hint==="service_area" && check.not_checked_reason==="operating_location_unresolved" ? "Address not assessed. A public street address is not expected for service-area businesses." : contactCheckLabel(check)}</li>)}</ul>
     </section> : null}
     <section aria-label="Findings" className="space-y-5">{document.findings.map((finding) => { const labels=findingLabels(finding), copy=technicalDetails?finding:readerFinding(finding); return <div key={finding.id} className="rounded-xl bg-[#f3f7f2] p-5">
       <h2 className="break-all font-semibold">{target(finding.target)}</h2>

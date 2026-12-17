@@ -61,7 +61,7 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
         return error("INVALID_REQUEST","Check the keyword list and automatic comparison settings. No credit has been reserved.",409);
       if((keywordsOn&&(keywordRevision===null||!/^[1-9][0-9]{0,9}$/.test(keywordRevision)||Number(keywordRevision)>2147483647
          ||!checkedKeywordQueries(parsed.value.queries,industry?10:5)||parsed.value.queries.some(q=>q!==q.trim())))||(!keywordsOn&&keywordRevision!==null))
-        return error("TARGET_KEYWORDS_REQUIRED","Confirm and save 3–5 target keywords before starting. No credit has been reserved.",409);
+        return error("TARGET_KEYWORDS_REQUIRED",industry?"Confirm 3–10 distinct keywords before starting. No credit has been reserved.":"Confirm and save 3–5 target keywords before starting. No credit has been reserved.",409);
       const branchId=request.headers.get(branchConfirmationHeader);
       if (branchId!==null && !isUuid(branchId)) return error("GBP_BRANCH_INVALID", "The saved branch could not be verified.", 400);
       if (dependencies.checkSearchAllowance) {
