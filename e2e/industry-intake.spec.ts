@@ -73,7 +73,6 @@ test("duplicate Fresno Case — one saved market across planning, discovery and 
    expect(request.postDataJSON()).toMatchObject({case_id:caseId,target_market:saved,queries});
    charges++;
   }
-  if(path==="/api/v2/analyze")return route.fulfill({status:409,json:{error:{code:"LOCAL_END_OF_TEST"}}});
   return route.fallback();
  });
  await check(page,fresno);
@@ -87,6 +86,7 @@ test("duplicate Fresno Case — one saved market across planning, discovery and 
  const submitted=page.waitForRequest(r=>r.url().endsWith("/api/v2/analyze")&&r.method()==="POST");
  await page.getByRole("button",{name:"Generate Prospect report"}).click();
  expect((await submitted).postDataJSON()).toMatchObject({case_id:caseId,target_market:saved,queries});
+ await expect(page).toHaveURL(new RegExp("/cases/"+caseId+"/reports/"+E2E_IDS.reportId),{timeout:20_000});
  expect(charges).toBe(1);
 });
 
