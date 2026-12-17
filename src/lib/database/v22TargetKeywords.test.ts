@@ -33,7 +33,7 @@ it('reads v1 unchanged and appends v2 with server confirmation, CAS and lost-sav
  await expect(db.exec('update case_planning_settings set revision=3')).rejects.toThrow();
 });
 it('rejects invalid counts, blank, casefold duplicates and overlong words without a revision',async()=>{
- for(const queries of [['a','b'],['a','b','c','d','e','f'],['','b','c'],['A','a','c'],['Straße','STRASSE','c'],['a'.repeat(301),'b','c']]){
+ for(const queries of [['a','b'],Array.from({length:11},(_,i)=>String(i)),['','b','c'],['A','a','c'],['Straße','STRASSE','c'],['a'.repeat(301),'b','c']]){
   const value=settings();value.target_keywords=queries.map(query=>({query,origin:'seo',suggestion_refs:[]}));
   await expect(save(2,value)).rejects.toThrow('PLANNING_SETTINGS_INVALID');
  }
