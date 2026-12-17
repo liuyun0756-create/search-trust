@@ -1,4 +1,5 @@
-import {isTargetKeywordsEnabled} from '@/lib/target-keywords/config';
+import {getCurrentUser} from '@/lib/auth';
+import {industryAccount,isTargetKeywordsEnabled} from '@/lib/target-keywords/config';
 import type { Metadata } from "next";
 
 import { IntakePaused } from "@/components/cases/intake-paused";
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function NewCasePage() {
-  return isV22PublicEntryEnabled() ? <NewCaseWorkspace keywordsEnabled={isTargetKeywordsEnabled()} planningEnabled={isPlanningSettingsEnabled()&&process.env.V22_CAPABILITY_INTAKE_ENABLED==="true"} /> : <IntakePaused />;
+export default async function NewCasePage() {
+  const industryEnabled=!!process.env.V26_ACCOUNT_IDS && isTargetKeywordsEnabled() && industryAccount((await getCurrentUser())?.userId??"");
+  return isV22PublicEntryEnabled() ? <NewCaseWorkspace industryEnabled={industryEnabled} keywordsEnabled={isTargetKeywordsEnabled()} planningEnabled={isPlanningSettingsEnabled()&&process.env.V22_CAPABILITY_INTAKE_ENABLED==="true"} /> : <IntakePaused />;
 }

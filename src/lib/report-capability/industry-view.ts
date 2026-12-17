@@ -1,0 +1,107 @@
+import type {CapabilityReport} from './generated/types';
+
+type Card={family:string;issue:{title:string;problem:string;importance:string;remedy:string};nextStep:string};
+
+export function industryIssues(report:CapabilityReport,entries:Card[]){
+ const n=report.customer_narrative, profile=n?.industry;
+ if(!n||!profile)return entries;
+ const peers=report.gbp_comparison?.rows??[];
+ const number=new Intl.NumberFormat('en-US');
+ const ranked:{impact:number;card:Card}[]=[];
+ function add(impact:number,family:string,title:string,problem:string,importance:string,remedy:string){
+   ranked.push({impact,card:{family,issue:{title,problem,importance,remedy},nextStep:remedy}});
+ }
+ for(const card of entries){
+   const family=card.family;
+   if(family==='review_market'){
+    const own=n.customer_profile.review_count;
+    const higher=peers.slice(1).flatMap(p=>{
+      const m=p.metrics.review_count;
+      return m.status==='observed' && typeof m.value==='number' && n.review_gap.some(v=>v===m.value)
+        ? [p.name+' ('+number.format(m.value)+')'] : [];
+    });
+    if(!own||higher.length<2)continue;
+    add(70,family,'Other local profiles have more reviews',
+      'You had '+number.format(own.value)+' reviews, compared with '+higher.slice(0,2).join(' and ')+'.',
+      'A larger review history may help customers choose whom to call. It does not establish why a listing ranks higher.',
+      'Ask recent customers for honest reviews and respond to the feedback you receive.');
+   }else{
+    const tier=n.page_issues.find(p=>p.impact_tier>0)?.impact_tier??0;
+    if(family==='restore_site'){
+      const broken=n.page_issues.filter(p=>p.impact_tier>=5&&p.http_status===404);
+      if(broken.length>1){
+       const labels=broken.slice(0,2).map(p=>p.target_label.replace(/\b[a-z]/g,s=>s.toUpperCase())+" ("+p.target_path+")");
+       card.issue.title="Repair broken links to your services";
+       card.issue.problem=labels.join(" and ")+" returned 404 when checked.";
+       card.issue.remedy=card.nextStep="Point those links to working service pages, or restore the missing pages.";
+      }
+    }
+    ranked.push({impact:family==='restore_site' ?tier>=4?100:15:family==='align_public_gbp'?45:10,card});
+   }
+ }
+ const absent=n.search_rows.filter(r=>r.organic.status==='not_detected');
+ const first=absent.find(r=>/near me/i.test(r.query)&&r.page_one_peers.length)||absent.find(r=>r.page_one_peers.length)||absent[0];
+ if(first){
+   const others=first.page_one_peers.slice(0,3);
+   add(90,'organic_gap','Customers searching for “'+first.query+'” may miss you',
+    'Your website was not on the first page of organic results for “'+first.query+'”.'+(others.length?' That page included '+new Intl.ListFormat('en-US').format(others)+'.':''),
+    'Searchers can compare the businesses they see before they ever reach your website.',
+    'Check that the most relevant service page explains what you offer, where you work and how to book.');
+ }
+ const edge=n.search_rows.find(r=>r.local_pack.status==='observed' && [4,5].includes(r.local_pack.position??0));
+ if(edge){
+   const ahead=profile.local_leads.find(l=>l.query===edge.query && l.channel==='local_pack');
+   const leader=ahead&&peers[ahead.peer_index];
+   add(80,'local_edge','Just outside the first three local results',
+    'For “'+edge.query+'”, your listing was #'+edge.local_pack.position+' in the local results.'+(leader?' '+leader.name+' appeared at #'+ahead.position+'.':''),
+    'Customers who compare only the first three listings may not see you.',
+    'Review your Google categories against the services you actually provide.');
+ }
+ const lead=profile.local_leads.find(l=>l.channel==="maps");
+ if(lead&&peers[lead.peer_index]&&!edge){
+  add(75,'local_edge','Compare your Google Maps listing',
+   'For “'+lead.query+'”, '+peers[lead.peer_index].name+' was #'+lead.position+' and you were #'+lead.customer+' on Google Maps.',
+   'Customers might call an earlier listing first.',
+   'Check whether your profile describes the service customers searched for.');
+ }
+ const observed=profile.map_observations[0];
+ if(!edge&&!lead&&observed){
+   add(75,'local_edge','Protect your visibility on Google Maps',
+    'For “'+observed.query+'”, '+observed.display_name+' was #1 and you were #'+observed.customer+' on Google Maps.',
+    'A customer looking for immediate help may call the first listing before checking the next one.',
+    'Check that your Google profile lists the services available to callers in this area.');
+ }
+ const gaps=new Map<string,string[]>();
+ profile.extra_categories.forEach((cats,i)=>{
+   if(!i||!peers[i])return;
+   for(const cat of cats)gaps.set(cat,[...(gaps.get(cat)??[]),peers[i].name]);
+ });
+ const gap=[...gaps].sort((a,b)=>b[1].length-a[1].length).find(([,names])=>names.length>=2);
+ if(gap)add(55,'category_gap','Check the category “'+gap[0]+'”',
+  gap[1].slice(0,2).join(' and ')+' listed this category. It was not seen on your sampled profile.',
+  'A specific category can help customers recognize a service they need.',
+  'Only add this category if it accurately describes your business.');
+ return ranked.sort((a,b)=>b.impact-a.impact).slice(0,3).map(v=>v.card);
+}
+
+export function industryRows(report:CapabilityReport){
+ const profile=report.customer_narrative?.industry;
+ if(!profile)return [];
+ const labels:Record<string,string>={insurance:'Insurance or warranty claims',emergency:'Emergency or same-day service',financing:'Financing',service_area:'Service area information'};
+ const rows=[
+  {label:'Additional Google categories vs. yours',values:profile.extra_categories.map((items,i)=>{
+    const own=report.gbp_comparison?.rows[0]?.metrics.categories;
+    const peer=report.gbp_comparison?.rows[i]?.metrics.categories;
+    if(own?.status!=='observed'||peer?.status!=='observed')return 'Not assessed';
+    return i===0?'Reference':items.slice(0,3).join(', ')||'No additional categories';
+  })},
+  {label:'Visible replies / reviews checked',values:profile.replies.map(v=>v??'Not assessed')},
+ ];
+ for(const key of profile.page_signals){
+  if(!labels[key])continue;
+  const signals=profile.signals.map(row=>row[key]);
+  if(signals.filter(s=>s?.status==='observed').length<2)continue;
+  rows.push({label:labels[key],values:signals.map(s=>s?.status==='observed'?'Seen':s?.status==='not_seen'?'Not seen in '+s.checked+' pages':'Not assessed')});
+ }
+ return rows.filter(row=>row.values.some(v=>v!=='Not assessed'));
+}

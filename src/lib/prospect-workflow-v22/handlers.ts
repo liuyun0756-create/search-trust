@@ -1,4 +1,5 @@
 import {branchConfirmationHeader} from "../preflight-branch/contracts";
+import {industryAccount} from '../target-keywords/config';
 import {checkedKeywordQueries} from '../target-keywords/contracts';
 import { NextRequest, NextResponse } from "next/server";
 
@@ -14,7 +15,7 @@ interface Dependencies {
   checkSearchAllowance?(body:unknown): Promise<"available"|"insufficient"|"unavailable">;
   getCurrentUser(): Promise<{ userId: string } | null>;
   createRepository(): ProspectWorkflowRepository;
-  submitDiscovery(request: NextRequest): Promise<Response>;
+  submitDiscovery(request: NextRequest, industry?:boolean): Promise<Response>;
   getDiscovery(request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<Response>;
   retryDiscovery(request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<Response>;
 }
@@ -55,16 +56,19 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
         if(keywordsOn&&keywordRevision===null&&await repo.canResumeLegacy?.(user.userId,caseId,workflowId))keywordsOn=false;
       }catch{return error("PROSPECT_WORKFLOW_UNAVAILABLE","The saved workflow could not be checked. Reload before continuing; no credit has been reserved.",503);}
 
+      const industry=keywordsOn&&industryAccount(user.userId);
+      if ((!industry&&parsed.value.queries.length>5)||(industry&&parsed.value.supplemental_website_urls?.length))
+        return error("INVALID_REQUEST","Check the keyword list and automatic comparison settings. No credit has been reserved.",409);
       if((keywordsOn&&(keywordRevision===null||!/^[1-9][0-9]{0,9}$/.test(keywordRevision)||Number(keywordRevision)>2147483647
-         ||!checkedKeywordQueries(parsed.value.queries)||parsed.value.queries.some(q=>q!==q.trim())))||(!keywordsOn&&keywordRevision!==null))
-        return error("TARGET_KEYWORDS_REQUIRED","Confirm and save 3–5 target keywords before starting. No credit has been reserved.",409);
+         ||!checkedKeywordQueries(parsed.value.queries,industry?10:5)||parsed.value.queries.some(q=>q!==q.trim())))||(!keywordsOn&&keywordRevision!==null))
+        return error("TARGET_KEYWORDS_REQUIRED",industry?"Confirm 3–10 distinct keywords before starting. No credit has been reserved.":"Confirm and save 3–5 target keywords before starting. No credit has been reserved.",409);
       const branchId=request.headers.get(branchConfirmationHeader);
       if (branchId!==null && !isUuid(branchId)) return error("GBP_BRANCH_INVALID", "The saved branch could not be verified.", 400);
       if (dependencies.checkSearchAllowance) {
         let allowance: Awaited<ReturnType<NonNullable<Dependencies["checkSearchAllowance"]>>>;
         try {
           allowance = await repo.hasReservation?.(user.userId,caseId,workflowId,discoveryJobId)
-            ? "available" : await dependencies.checkSearchAllowance(parsed.value);
+            ? "available" : await dependencies.checkSearchAllowance(industry?{...parsed.value,industry_v26:true}:parsed.value);
         } catch {
           allowance = "unavailable";
         }
@@ -101,7 +105,7 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
       if (reservation.charge_state === "compensated") {
         return error("PROSPECT_WORKFLOW_COMPENSATED", "This attempt was closed and its credit was returned. Start a new analysis to continue.", 409);
       }
-      const response = await dependencies.submitDiscovery(request);
+      const response = industry?await dependencies.submitDiscovery(request,true):await dependencies.submitDiscovery(request);
       response.headers.set("x-searchtrust-workflow-id", reservation.workflow_id);
       response.headers.set("x-searchtrust-credit-balance", String(reservation.credit_balance));
       response.headers.set("cache-control", "no-store");

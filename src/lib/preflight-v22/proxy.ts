@@ -154,7 +154,7 @@ export function createProspectSearchAllowanceProxy(overrides: Partial<ProxyDepen
 
 export function createDiscoverySubmitProxy(overrides: Partial<ProxyDependencies> = {}) {
   const deps = { ...defaults, ...overrides };
-  return async function POST(request: NextRequest) {
+  return async function POST(request: NextRequest, industry=false) {
     const jobId = request.headers.get("x-searchtrust-discovery-job-id") ?? "";
     const idempotencyKey = request.headers.get("idempotency-key") ?? "";
     if (!UUID_PATTERN.test(jobId) || !IDEMPOTENCY_PATTERN.test(idempotencyKey)) {
@@ -168,7 +168,7 @@ export function createDiscoverySubmitProxy(overrides: Partial<ProxyDependencies>
     if (!parsed.ok) return jsonError("INVALID_REQUEST", "The competitor discovery request is invalid.", 400);
     return forward(deps, "/api/v2/competitors/discover", {
       method: "POST",
-      body: JSON.stringify(parsed.value),
+      body: JSON.stringify(industry?{...parsed.value,industry_v26:true}:parsed.value),
       headers: { "X-SearchTrust-Discovery-Job-ID": jobId, "Idempotency-Key": idempotencyKey },
     }, parseDiscoveryCreateResponse);
   };

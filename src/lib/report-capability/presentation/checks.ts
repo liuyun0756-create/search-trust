@@ -60,7 +60,12 @@ export function warnings(sources: Source[], edit: Edit): string[] {
     notes = new Set<string>();
   if (customKind(edit.id))
     notes.add("Added by advisor — verify this statement.");
-  if (src?.incomplete) notes.add("Some sample evidence is unavailable.");
+  if (src?.incomplete) {
+    const missing=src.columns?table(src).slice(1).filter(row=>row.some(v=>/not assessed|not checked/i.test(v))).map(row=>row[0]).slice(0,4):[];
+    notes.add(missing.length?"Missing observations: "+missing.join(", ")+".":src.kind==="search"?
+      "At least one position lacks a checked result or source reference.":src.kind==="lead"?
+      "No linked position or review count supports this summary.":"Check the supporting action and its source references.");
+  }
   const [headers = [], ...metrics] = table(
     sources.find((s) => s.kind === "comparison"),
   );

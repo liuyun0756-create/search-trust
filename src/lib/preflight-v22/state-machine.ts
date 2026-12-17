@@ -178,7 +178,7 @@ export function reduceWorkspaceState(
       return touch(state,{target_keywords:{items:event.items,binding:null,case_id:state.target_keywords?.case_id??null}},now);
     case "CONFIRM_TARGET_KEYWORDS":
       if(state.schema_version!==KEYWORD_DRAFT_SCHEMA_VERSION||state.prospect_workflow_id||!state.business_confirmation||!event.value.binding
-        ||JSON.stringify(checkedKeywordQueries(event.value.items.map(k=>k.query)))!==JSON.stringify(event.value.binding.queries))return state;
+        ||JSON.stringify(checkedKeywordQueries(event.value.items.map(k=>k.query),10))!==JSON.stringify(event.value.binding.queries))return state;
       return touch(state,{stage:"prospect_start",target_keywords:event.value},now);
     case "CHANGE_SOURCE":
       return touch(state, {

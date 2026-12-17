@@ -447,6 +447,7 @@ export function InlineEditor({
                           <span data-check={!!notes.length}>
                             {custom ? "Advisor added · " : ""}
                             {notes.length ? "Needs verification" : "Confirmed"}
+                            {src?.service ? " · "+src.service:null}
                           </span>
                           <button
                             aria-pressed={!item.hidden}

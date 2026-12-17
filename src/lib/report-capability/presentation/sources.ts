@@ -100,11 +100,12 @@ export function presentationSources(
       id: "issue:" + family,
       kind: "issue",
       technical,
+      ...(n.industry?{service:n.industry.services[family]??"Service pages"}:{}),
       incomplete: target
         ? !target.evidence_refs.length
         : family === "review_market" && n.review_gap.length >= 2
           ? !n.customer_profile.review_count?.evidence_ref
-          : !action,
+          : ["local_edge","organic_gap","category_gap"].includes(family) ? false : !action,
       text: [
         fix(issue.title),
         fix(issue.problem),
@@ -143,7 +144,7 @@ export function presentationSources(
     const cred = strength === "Your sampled pages include a credential claim.";
     const text = cred ? credential(report) : strength;
     if (!text) continue;
-    const key = cred
+    const key = n.industry && /visible owner reply/.test(text) ? "replies" : cred
       ? "credential"
       : /discount offer/.test(text)
         ? "discount"
