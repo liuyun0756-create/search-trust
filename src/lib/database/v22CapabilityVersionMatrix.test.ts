@@ -119,7 +119,7 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
     p_user_id:owner,p_case_id:caseId,p_job_id:m.job_id,p_payload:report,
     p_canonical_content:canonicalJsonText(report),p_run_generation:1,
   };
-  if (version.report_version === "2.2.19") {
+  if (["2.2.19","2.2.20"].includes(version.report_version)) {
     const tampered = {...structuredClone(report), customer_narrative: {
       ...Reflect.get(report, "customer_narrative"), schema_version:"customer_narrative_control",
     }};
@@ -130,7 +130,7 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
   expect(await rpc(db,"store_v22_capability_report",storage)).toMatchObject({schema_version:version.report_version,payload:report});
   await rpc(db,"complete_v22_capability_analysis",storage);
 
-  if(version.report_version==="2.2.19") await (await import("./test-support/presentation-check")).verifyPresentation(db,report,original.report);
+  if(["2.2.19","2.2.20"].includes(version.report_version)) await (await import("./test-support/presentation-check")).verifyPresentation(db,report,original.report);
   const updated = {...q,business_identity:review.identity};
   const reviewRecipe = {...data.recipe,request:{...recipeRequest,business_identity:review.identity}};
   const resultManifest = review.report.input_manifest;
@@ -245,7 +245,7 @@ it("runs both real SQL lifecycles for every active registry version", async () =
     const fixtures: Fixture[] = await Promise.all(filenames.map(async name => JSON.parse(await readFile(`${fixtureDirectory}/${name}`,"utf8"))));
     expect([...new Set(fixtures.map(f => f.manifest.ruleset_version))].sort())
       .toEqual(active.map(row => row.ruleset_version));
-    expect(active.map(row => row.report_version)).toEqual(expect.arrayContaining(["2.2.13","2.2.15","2.2.16","2.2.17","2.2.18","2.2.19"]));
+    expect(active.map(row => row.report_version)).toEqual(expect.arrayContaining(["2.2.13","2.2.15","2.2.16","2.2.17","2.2.18","2.2.19","2.2.20"]));
     const {rows:reserved} = await db.query<Version>(`
       select ruleset_version,manifest_version,report_version,review_method
       from public.v22_capability_versions() where status='reserved'

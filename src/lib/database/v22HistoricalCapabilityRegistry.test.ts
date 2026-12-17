@@ -112,7 +112,7 @@ it("reads, hydrates and resolves historical replay without consulting the genera
   try {
     const target = "src/lib/report-capability/fixtures";
     const historical: Fixture[] = JSON.parse(gunzipSync(await readFile(`${target}/historical-versions/frozen.json.gz`)).toString());
-    const active: Fixture[] = await Promise.all(["v18","v20","v21","v22","v23","v24"].map(async version =>
+    const active: Fixture[] = await Promise.all(["v18","v20","v21","v22","v23","v24","v26"].map(async version =>
       JSON.parse(await readFile(`${target}/version-matrix/${version}.json`,"utf8"))));
     const fixtures = [...historical,...active];
     const {rows} = await db.query<{key:string}>(`
