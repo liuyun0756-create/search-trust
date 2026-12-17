@@ -333,7 +333,33 @@ export type EvidenceRef = string;
 export type ObservedAt = string;
 export type Value2 = number;
 export type ValueSource = "profile" | "maps";
+export type ExtraCategories = string[][];
+export type Channel = "maps" | "local_pack";
+export type Customer = number;
+export type EvidenceRef1 = string;
+export type PeerIndex = number;
+export type Position = number;
+export type Query = string;
+export type LocalLeads = LocalLead[];
+export type Cid = string;
+export type Customer1 = number;
+export type DisplayName = string;
+export type EvidenceRef2 = string;
+export type Position1 = number;
+export type Query1 = string;
+export type MapObservations = MapObservation[];
+export type ModeHint = "unknown" | "service_area";
+export type PageSignals = string[];
+export type Profile = "generic" | "plumbing_hvac";
+export type Replies = (string | null)[];
+export type Revision = 1;
+export type Checked = number;
 export type EvidenceRefs1 = string[];
+export type Status3 = "observed" | "not_seen" | "not_assessed";
+export type Signals = {
+  [k: string]: IndustrySignal;
+}[];
+export type EvidenceRefs2 = string[];
 export type HttpStatus1 = number | null;
 export type ImpactTier = number;
 export type RoleProof = "linked_category" | "service" | "contact" | "other" | "unreferenced";
@@ -349,26 +375,20 @@ export type RatingLeadOver = number | null;
  */
 export type ReviewGap = [] | [number] | [number, number] | [number, number, number];
 export type ReviewLeadOver = number | null;
-export type EvidenceRef1 = string;
+export type EvidenceRef3 = string;
 export type Kind2 = "same_day_service";
 export type SchemaVersion2 = "customer_narrative_v1";
-/**
- * @maxItems 5
- */
-export type SearchRows =
-  | []
-  | [SearchRow]
-  | [SearchRow, SearchRow]
-  | [SearchRow, SearchRow, SearchRow]
-  | [SearchRow, SearchRow, SearchRow, SearchRow]
-  | [SearchRow, SearchRow, SearchRow, SearchRow, SearchRow];
-export type EvidenceRefs2 = string[];
-export type Position = number | null;
+export type EvidenceRefs3 = string[];
+export type Position2 = number | null;
 export type Reason3 = string;
-export type Status3 = "observed" | "not_detected" | "not_checked";
+export type Status4 = "observed" | "not_detected" | "not_checked";
 export type PageOneDirectories = string[];
 export type PageOnePeers = string[];
-export type Query = string;
+export type Query2 = string;
+/**
+ * @maxItems 10
+ */
+export type SearchRows = SearchRow[];
 /**
  * @minItems 1
  * @maxItems 500
@@ -396,7 +416,7 @@ export type Classification = "fact" | "inference" | "estimate";
 export type ComparisonScope1 = string;
 export type Confidence1 = "low" | "medium" | "high";
 export type Coverage1 = [FindingCoverage, ...FindingCoverage[]] | null;
-export type Checked = boolean;
+export type Checked1 = boolean;
 export type Source1 = "site" | "gbp" | "serp" | "competitor" | "citation" | "gsc" | "ga4" | "rendered";
 /**
  * @minItems 1
@@ -417,7 +437,7 @@ export type ObservedFact = string;
 export type RuleId = string;
 export type RuleVersion = string;
 export type Severity = "low" | "medium" | "high" | "critical";
-export type Status4 = ("confirmed" | "not_detected" | "not_checked" | "not_assessed") | null;
+export type Status5 = ("confirmed" | "not_detected" | "not_checked" | "not_assessed") | null;
 export type Target3 = string;
 export type DiscardedRecentOrInvalid = boolean;
 export type InvalidRecords = number;
@@ -445,7 +465,7 @@ export type CompetitorIndices = [] | [number] | [number, number] | [number, numb
 export type Direction = ("higher" | "lower" | "different_categories") | null;
 export type Metric = "categories" | "rating" | "review_count" | "reviews_90d" | "latest_review" | "visible_replies";
 export type Reason4 = "same_direction" | "customer_unchecked" | "insufficient_comparators" | "comparison_time_gap";
-export type Status5 = "observed" | "not_checked";
+export type Status6 = "observed" | "not_checked";
 /**
  * @minItems 1
  * @maxItems 4
@@ -472,7 +492,7 @@ export type SampledAt1 = string | null;
  * @maxItems 100
  */
 export type SourceRefs2 = string[];
-export type Status6 = "observed" | "not_checked" | "not_applicable";
+export type Status7 = "observed" | "not_checked" | "not_applicable";
 export type Value4 = string[] | number | string | null;
 export type Name1 = string;
 export type Subject = "customer" | "competitor";
@@ -497,7 +517,7 @@ export type PublishingAccess = "unknown" | "needs_approval" | "available";
 export type Id6 = string;
 export type PrimaryService = string;
 export type Priority1 = string | null;
-export type Revision = number;
+export type Revision1 = number;
 export type SiteUrl1 = string;
 export type TargetMarket = string;
 /**
@@ -541,11 +561,10 @@ export type Visits = "retained" | "needs_confirmation" | "not_previously_confirm
 export type IdentityVersionId = string | null;
 export type Checksum = string;
 export type Id8 = string;
-export type Revision1 = number;
+export type Revision2 = number;
 export type InputChecksum = string;
 export type JobId = string;
-export type KeywordQueries =
-  [string, string, string] | [string, string, string, string] | [string, string, string, string, string] | null;
+export type KeywordQueries = [string, string, string, ...string[]] | null;
 export type Mode = "acquisition" | "after_acquisition" | "first_service" | "review";
 export type RulesetVersion = string;
 export type SchemaVersion4 =
@@ -561,7 +580,8 @@ export type SchemaVersion4 =
   | "v22_analysis_input_v11"
   | "v22_analysis_input_v12"
   | "v22_analysis_input_v13"
-  | "v22_analysis_input_v14";
+  | "v22_analysis_input_v14"
+  | "v22_analysis_input_v15";
 /**
  * @minItems 4
  * @maxItems 8
@@ -602,7 +622,7 @@ export type SnapshotId2 = string;
 export type SourceKind1 = "site" | "serp" | "competitor" | "public_gbp" | "gsc" | "ga4" | "official_gbp" | "rendered";
 export type City1 = string | null;
 export type CountryCode2 = string;
-export type DisplayName = string;
+export type DisplayName1 = string;
 export type Latitude = number | null;
 export type Longitude = number | null;
 export type PostalCode1 = string | null;
@@ -616,18 +636,15 @@ export type Ratio = number | null;
 export type TotalKeywords = number;
 /**
  * @minItems 3
- * @maxItems 5
+ * @maxItems 10
  */
-export type Rows1 =
-  | [KeywordRow, KeywordRow, KeywordRow]
-  | [KeywordRow, KeywordRow, KeywordRow, KeywordRow]
-  | [KeywordRow, KeywordRow, KeywordRow, KeywordRow, KeywordRow];
+export type Rows1 = [KeywordRow, KeywordRow, KeywordRow, ...KeywordRow[]];
 export type CheckedCount = number;
 /**
  * @maxItems 100
  */
 export type EvidencePaths = string[];
-export type Position1 = number | null;
+export type Position3 = number | null;
 export type RankSource = ("provider_position" | "response_order") | null;
 export type Reason6 =
   | "observed"
@@ -643,9 +660,9 @@ export type Reason6 =
  * @maxItems 20
  */
 export type RecordIds = string[];
-export type Status7 = "observed" | "not_detected" | "not_checked";
+export type Status8 = "observed" | "not_detected" | "not_checked";
 export type UnreadResultsAtLeast = number | null;
-export type Query1 = string;
+export type Query3 = string;
 export type Device = "mobile" | "desktop";
 export type Language = string;
 export type Latitude1 = number | null;
@@ -702,7 +719,7 @@ export type Reason7 =
   | "insufficient_comparators"
   | "comparison_time_gap"
   | "no_supported_difference";
-export type Status8 = "not_checked";
+export type Status9 = "not_checked";
 export type ExtractionVersion = "landing_content_rules_v1";
 /**
  * @minItems 1
@@ -730,7 +747,7 @@ export type Reason8 =
   | "source_unavailable"
   | "identity_unresolved"
   | "target_city_unavailable";
-export type Status9 = "observed" | "not_checked";
+export type Status10 = "observed" | "not_checked";
 export type Name2 = string;
 export type SnapshotId5 = string | null;
 export type Subject1 = "customer" | "competitor";
@@ -752,7 +769,7 @@ export type Evidence3 = LandingEvidence[];
 export type Reason9 =
   "saved_positive" | "not_observed_in_saved_sample" | "target_city_unavailable" | "incomplete_sample";
 export type SchemaVersion8 = "local_entity_coverage_v1";
-export type Status10 = "present" | "weak_position" | "not_detected" | "not_checked";
+export type Status11 = "present" | "weak_position" | "not_detected" | "not_checked";
 export type TargetCity1 = string | null;
 /**
  * @maxItems 3
@@ -773,7 +790,7 @@ export type CompetitorIndices2 = [number, number] | [number, number, number];
 export type CustomerText = string;
 export type Metric2 = "rating" | "review_count" | "recent_review_activity";
 export type SchemaVersion9 = "possible_reasons_v1" | "possible_reasons_v2";
-export type Status11 = "assessed" | "not_assessed";
+export type Status12 = "assessed" | "not_assessed";
 /**
  * @maxItems 3
  */
@@ -896,19 +913,20 @@ export type SchemaVersion10 =
   | "2.2.16"
   | "2.2.17"
   | "2.2.18"
-  | "2.2.19";
+  | "2.2.19"
+  | "2.2.20";
 export type SettlementPolicy = "one_credit_per_completed_analysis" | "no_charge_public_reassessment";
 export type Summary1 = string;
 export type Title4 = string;
 export type Version2 = number;
 
-export interface SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3 {
+export interface SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3 {
   business_identity_v2: BusinessIdentityV2;
   delivery_revision: DeliveryRevision;
   report: CapabilityReport;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "BusinessIdentityV2".
  */
 export interface BusinessIdentityV2 {
@@ -924,7 +942,7 @@ export interface BusinessIdentityV2 {
   site_url: SiteUrl;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "IdentityMatch".
  */
 export interface IdentityMatch {
@@ -934,7 +952,7 @@ export interface IdentityMatch {
   state: State;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "OperatingLocation".
  */
 export interface OperatingLocation {
@@ -945,7 +963,7 @@ export interface OperatingLocation {
   state: State1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LocationConfirmation".
  */
 export interface LocationConfirmation {
@@ -957,7 +975,7 @@ export interface LocationConfirmation {
   source_ref: SourceRef;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "OperatingPlace".
  */
 export interface OperatingPlace {
@@ -968,7 +986,7 @@ export interface OperatingPlace {
   region?: Region;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "OperatingModeAssessment".
  */
 export interface OperatingModeAssessment {
@@ -982,7 +1000,7 @@ export interface OperatingModeAssessment {
   value: Value1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ModeConfirmation".
  */
 export interface ModeConfirmation {
@@ -996,7 +1014,7 @@ export interface ModeConfirmation {
   value: Value;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ModeEvidence".
  */
 export interface ModeEvidence {
@@ -1007,7 +1025,7 @@ export interface ModeEvidence {
   url: Url;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "DeliveryRevision".
  */
 export interface DeliveryRevision {
@@ -1026,7 +1044,7 @@ export interface DeliveryRevision {
   user_id: UserId;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "EditableAction".
  */
 export interface EditableAction {
@@ -1039,7 +1057,7 @@ export interface EditableAction {
   title: Title1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ExecutionMaterial".
  */
 export interface ExecutionMaterial {
@@ -1053,7 +1071,7 @@ export interface ExecutionMaterial {
   title: Title;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "TechnicalOmissionConfirmation".
  */
 export interface TechnicalOmissionConfirmation {
@@ -1063,7 +1081,7 @@ export interface TechnicalOmissionConfirmation {
   selected_action_ids: SelectedActionIds;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CapabilityReport".
  */
 export interface CapabilityReport {
@@ -1094,7 +1112,7 @@ export interface CapabilityReport {
   version: Version2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ActionAdvice".
  */
 export interface ActionAdvice1 {
@@ -1113,7 +1131,7 @@ export interface ActionAdvice1 {
   why_important: WhyImportant;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "AdviceExample".
  */
 export interface AdviceExample {
@@ -1123,7 +1141,7 @@ export interface AdviceExample {
   version?: Version;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "AdviceReference".
  */
 export interface AdviceReference {
@@ -1133,7 +1151,7 @@ export interface AdviceReference {
   url: Url1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CapabilityAction".
  */
 export interface CapabilityAction {
@@ -1148,7 +1166,7 @@ export interface CapabilityAction {
   title: Title3;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CapabilityChange".
  */
 export interface CapabilityChange {
@@ -1158,7 +1176,7 @@ export interface CapabilityChange {
   reason: Reason1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ContactCheck".
  */
 export interface ContactCheck {
@@ -1172,12 +1190,13 @@ export interface ContactCheck {
   status: Status1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CustomerNarrative".
  */
 export interface CustomerNarrative {
   content_samples: ContentSamples;
   customer_profile: CustomerProfile;
+  industry?: IndustryComparison | null;
   page_issues: PageIssues;
   rating_lead_over: RatingLeadOver;
   review_gap: ReviewGap;
@@ -1187,7 +1206,7 @@ export interface CustomerNarrative {
   search_rows: SearchRows;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ContentSample".
  */
 export interface ContentSample {
@@ -1199,7 +1218,7 @@ export interface Metrics {
   [k: string]: PageMetric;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PageMetric".
  */
 export interface PageMetric {
@@ -1208,7 +1227,7 @@ export interface PageMetric {
   status: Status2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "Coverage".
  */
 export interface Coverage {
@@ -1219,7 +1238,7 @@ export interface Coverage {
   scope_complete: ScopeComplete;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "SiteFailure".
  */
 export interface SiteFailure {
@@ -1228,7 +1247,7 @@ export interface SiteFailure {
   redirect_target?: RedirectTarget;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CustomerProfile".
  */
 export interface CustomerProfile {
@@ -1237,7 +1256,7 @@ export interface CustomerProfile {
   review_count?: ProfileObservation | null;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ProfileObservation".
  */
 export interface ProfileObservation {
@@ -1247,11 +1266,65 @@ export interface ProfileObservation {
   value_source: ValueSource;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
+ * via the `definition` "IndustryComparison".
+ */
+export interface IndustryComparison {
+  extra_categories: ExtraCategories;
+  local_leads: LocalLeads;
+  map_observations: MapObservations;
+  mode_hint: ModeHint;
+  page_signals: PageSignals;
+  profile: Profile;
+  replies: Replies;
+  revision: Revision;
+  services: Services;
+  signals: Signals;
+}
+/**
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
+ * via the `definition` "LocalLead".
+ */
+export interface LocalLead {
+  channel: Channel;
+  customer: Customer;
+  evidence_ref: EvidenceRef1;
+  peer_index: PeerIndex;
+  position: Position;
+  query: Query;
+}
+/**
+ * A ranked listing, never a substitute for a bound comparison profile.
+ *
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
+ * via the `definition` "MapObservation".
+ */
+export interface MapObservation {
+  cid: Cid;
+  customer: Customer1;
+  display_name: DisplayName;
+  evidence_ref: EvidenceRef2;
+  position: Position1;
+  query: Query1;
+}
+export interface Services {
+  [k: string]: string;
+}
+/**
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
+ * via the `definition` "IndustrySignal".
+ */
+export interface IndustrySignal {
+  checked: Checked;
+  evidence_refs: EvidenceRefs1;
+  status: Status3;
+}
+/**
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PageIssue".
  */
 export interface PageIssue {
-  evidence_refs: EvidenceRefs1;
+  evidence_refs: EvidenceRefs2;
   http_status: HttpStatus1;
   impact_tier: ImpactTier;
   role_proof: RoleProof;
@@ -1259,15 +1332,15 @@ export interface PageIssue {
   target_path: TargetPath;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ServiceObservation".
  */
 export interface ServiceObservation {
-  evidence_ref: EvidenceRef1;
+  evidence_ref: EvidenceRef3;
   kind: Kind2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "SearchRow".
  */
 export interface SearchRow {
@@ -1276,20 +1349,20 @@ export interface SearchRow {
   organic: SearchPosition;
   page_one_directories: PageOneDirectories;
   page_one_peers: PageOnePeers;
-  query: Query;
+  query: Query2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "SearchPosition".
  */
 export interface SearchPosition {
-  evidence_refs: EvidenceRefs2;
-  position: Position;
+  evidence_refs: EvidenceRefs3;
+  position: Position2;
   reason: Reason3;
-  status: Status3;
+  status: Status4;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CapabilityEvidence".
  */
 export interface CapabilityEvidence {
@@ -1305,7 +1378,7 @@ export interface CapabilityEvidence {
   value: Value3;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CapabilityFinding".
  */
 export interface CapabilityFinding {
@@ -1325,19 +1398,19 @@ export interface CapabilityFinding {
   rule_id: RuleId;
   rule_version: RuleVersion;
   severity: Severity;
-  status?: Status4;
+  status?: Status5;
   target: Target3;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "FindingCoverage".
  */
 export interface FindingCoverage {
-  checked: Checked;
+  checked: Checked1;
   source: Source1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "GbpComparison".
  */
 export interface GbpComparison {
@@ -1347,7 +1420,7 @@ export interface GbpComparison {
   schema_version?: SchemaVersion3;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "CustomerReviewProvenance".
  */
 export interface CustomerReviewProvenance {
@@ -1360,7 +1433,7 @@ export interface CustomerReviewProvenance {
   stop: Stop;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "GbpDifference".
  */
 export interface GbpDifference {
@@ -1368,10 +1441,10 @@ export interface GbpDifference {
   direction?: Direction;
   metric: Metric;
   reason: Reason4;
-  status: Status5;
+  status: Status6;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "GbpComparisonRow".
  */
 export interface GbpComparisonRow {
@@ -1383,7 +1456,7 @@ export interface Metrics1 {
   [k: string]: GbpMetric;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "GbpMetric".
  */
 export interface GbpMetric {
@@ -1393,11 +1466,11 @@ export interface GbpMetric {
   reason: Reason5;
   sampled_at?: SampledAt1;
   source_refs: SourceRefs2;
-  status: Status6;
+  status: Status7;
   value?: Value4;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "AnalysisInputManifest".
  */
 export interface AnalysisInputManifest {
@@ -1426,7 +1499,7 @@ export interface AnalysisInputManifest {
   user_id: UserId2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ReportReference".
  */
 export interface ReportReference {
@@ -1437,7 +1510,7 @@ export interface ReportReference {
   version: Version1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "BusinessScope".
  */
 export interface BusinessScope {
@@ -1449,14 +1522,14 @@ export interface BusinessScope {
   id: Id6;
   primary_service: PrimaryService;
   priority: Priority1;
-  revision: Revision;
+  revision: Revision1;
   site_url: SiteUrl1;
   target_market: TargetMarket;
   target_pages: TargetPages;
   user_id: UserId1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ExecutionConditions".
  */
 export interface ExecutionConditions {
@@ -1464,7 +1537,7 @@ export interface ExecutionConditions {
   publishing_access: PublishingAccess;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "IdentityInheritance".
  */
 export interface IdentityInheritance {
@@ -1478,16 +1551,16 @@ export interface IdentityInheritance {
   visits: Visits;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "ImplementationReference".
  */
 export interface ImplementationReference {
   checksum: Checksum;
   id: Id8;
-  revision: Revision1;
+  revision: Revision2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "SnapshotReference".
  */
 export interface SnapshotReference {
@@ -1504,20 +1577,20 @@ export interface SnapshotReference {
   source_kind: SourceKind1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "TargetMarket".
  */
 export interface TargetMarket1 {
   city?: City1;
   country_code: CountryCode2;
-  display_name: DisplayName;
+  display_name: DisplayName1;
   latitude?: Latitude;
   longitude?: Longitude;
   postal_code?: PostalCode1;
   region?: Region1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "KeywordVisibility".
  */
 export interface KeywordVisibility {
@@ -1529,7 +1602,7 @@ export interface KeywordVisibility {
   window?: Window;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "KeywordAssessment".
  */
 export interface KeywordAssessment {
@@ -1541,31 +1614,31 @@ export interface KeywordAssessment {
   total_keywords: TotalKeywords;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "KeywordRow".
  */
 export interface KeywordRow {
   local_pack: KeywordPosition;
   maps: KeywordPosition;
   organic: KeywordPosition;
-  query: Query1;
+  query: Query3;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "KeywordPosition".
  */
 export interface KeywordPosition {
   checked_count: CheckedCount;
   evidence_paths: EvidencePaths;
-  position?: Position1;
+  position?: Position3;
   rank_source?: RankSource;
   reason: Reason6;
   record_ids: RecordIds;
-  status: Status7;
+  status: Status8;
   unread_results_at_least?: UnreadResultsAtLeast;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "KeywordSample".
  */
 export interface KeywordSample {
@@ -1579,7 +1652,7 @@ export interface KeywordSample {
   snapshot_id: SnapshotId3;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LandingComparison".
  */
 export interface LandingComparison {
@@ -1591,7 +1664,7 @@ export interface LandingComparison {
   target_city: TargetCity;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LandingInference".
  */
 export interface LandingInference {
@@ -1600,10 +1673,10 @@ export interface LandingInference {
   evidence: Evidence1;
   metric: Metric1;
   reason: Reason7;
-  status?: Status8;
+  status?: Status9;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LandingEvidence".
  */
 export interface LandingEvidence {
@@ -1615,7 +1688,7 @@ export interface LandingEvidence {
   url: Url2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LandingRow".
  */
 export interface LandingRow {
@@ -1633,7 +1706,7 @@ export interface Metrics2 {
   [k: string]: LandingMetric;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LandingMetric".
  */
 export interface LandingMetric {
@@ -1641,13 +1714,13 @@ export interface LandingMetric {
   evidence: Evidence2;
   lower_bound?: LowerBound1;
   reason: Reason8;
-  status: Status9;
+  status: Status10;
 }
 export interface PageTypeCounts {
   [k: string]: number;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "LocalEntityCoverage".
  */
 export interface LocalEntityCoverage {
@@ -1657,20 +1730,20 @@ export interface LocalEntityCoverage {
   evidence: Evidence3;
   reason: Reason9;
   schema_version?: SchemaVersion8;
-  status: Status10;
+  status: Status11;
   target_city: TargetCity1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PossibleReasons".
  */
 export interface PossibleReasons {
   items: Items;
   schema_version?: SchemaVersion9;
-  status: Status11;
+  status: Status12;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PossibleReason".
  */
 export interface PossibleReason {
@@ -1681,7 +1754,7 @@ export interface PossibleReason {
   metric: Metric2;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PrioritizationTrace".
  */
 export interface PrioritizationTrace {
@@ -1695,7 +1768,7 @@ export interface PrioritizationTrace {
   target_pages: TargetPages1;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PriorityDecision".
  */
 export interface PriorityDecision {
@@ -1715,7 +1788,7 @@ export interface PriorityDecision {
   technical_finding_ids?: TechnicalFindingIds;
 }
 /**
- * This interface was referenced by `SearchTrustCapabilityContracts2224Reports222224225226227228229221022112212221322152216221722182219DeliveryV1V2V3`'s JSON-Schema
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
  * via the `definition` "PriorityCandidateInput".
  */
 export interface PriorityCandidateInput {

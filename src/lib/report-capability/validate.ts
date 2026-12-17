@@ -1,4 +1,4 @@
-import { customerReportVersion, isCustomerReport, NARRATIVE_REPORT_MANIFEST, CUSTOMER_REPORT_MANIFEST } from "./customer-report-version";
+import { customerReportVersion, isCustomerReport, INDUSTRY_REPORT_SCHEMA, INDUSTRY_REPORT_MANIFEST, NARRATIVE_REPORT_MANIFEST, CUSTOMER_REPORT_MANIFEST } from "./customer-report-version";
 import {actionAdviceValid} from "./action-advice";
 import {localEntityCoverageValid} from "./local-entity-coverage";
 import {possibleReasonsValid} from "./possible-reasons";
@@ -55,7 +55,7 @@ function manifestValid(bound: AnalysisInputManifest) {
   const reviewsSource = bound.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3");
   const reviews = bound.ruleset_version === "v22_capability_public_v22" || (v23 && reviewsSource);
   const base = bound.customer_report_base_ruleset;
-  if (v23 !== [CUSTOMER_REPORT_MANIFEST, NARRATIVE_REPORT_MANIFEST].some(version => version === bound.schema_version)
+  if (v23 !== [CUSTOMER_REPORT_MANIFEST, NARRATIVE_REPORT_MANIFEST, INDUSTRY_REPORT_MANIFEST].some(version => version === bound.schema_version)
     || customerVersion && customerVersion[0] !== bound.schema_version
     || v23 !== Object.hasOwn(bound, "customer_report_base_ruleset")
     || (v23 && (!base || base === "v22_capability_public_v13" || base === "v22_capability_public_v14"
@@ -139,6 +139,19 @@ export function validateCapabilityReport(value: unknown): CapabilityValidation {
     const v23 = !!customerVersion;
     const reviews = value.input_manifest.ruleset_version === "v22_capability_public_v22"
       || (v23 && value.input_manifest.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3"));
+    const industry = value.customer_narrative?.industry;
+    if ((value.schema_version === INDUSTRY_REPORT_SCHEMA) !== Boolean(industry) ||
+        (!industry && (value.input_manifest.keyword_queries?.length ?? 0)>5))return invalid;
+    if(industry?.map_observations.some(lead=>{
+      const maps=value.customer_narrative?.search_rows.find(r=>r.query===lead.query)?.maps;
+      return maps?.status!=="observed" || maps.position!==lead.customer || lead.position!==1 ||
+        lead.customer<=1 || !/^[0-9]+$/.test(lead.cid) || !lead.display_name.trim();
+    }))return invalid;
+    if(industry && (industry.local_leads.some(lead=>{
+      const row=value.customer_narrative?.search_rows.find(r=>r.query===lead.query);
+      return !row || row[lead.channel].position !== lead.customer || lead.position>=lead.customer || lead.position<1 ||
+        lead.peer_index<1 || !value.gbp_comparison?.rows[lead.peer_index];
+    }) || industry.signals.length!==(value.gbp_comparison?.rows.length??0)))return invalid;
     if (isCustomerReport(value.schema_version) !== v23
       || customerVersion && customerVersion[1] !== value.schema_version
       || (!v23 && (Boolean(inheritance) !== ["2.2.16", "2.2.17"].includes(value.schema_version)
@@ -250,11 +263,11 @@ export function validateDeliveryRevision(value: unknown, report: CapabilityRepor
   try {
     if (!validateCapabilityReport(report).ok || !revisionStructure(value)) return false;
     const v3=value.schema_version === "v22_delivery_revision_v3";
-    if(v3 !== (["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18", "2.2.19"].includes(report.schema_version)))return false;
+    if(v3 !== (["2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18", "2.2.19", "2.2.20"].includes(report.schema_version)))return false;
     if(v3 && !candidateSelectionValid(report,value))return false;
     if (!v3 && Object.hasOwn(value,"technical_omission_confirmation"))return false;
     if (v3 || value.schema_version === "v22_delivery_revision_v2") {
-      if(!["2.2.5", "2.2.6", "2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18", "2.2.19"].includes(report.schema_version) || !value.client_action_ids || !unique(value.client_action_ids)
+      if(!["2.2.5", "2.2.6", "2.2.7", "2.2.8", "2.2.9", "2.2.10", "2.2.11", "2.2.12", "2.2.13", "2.2.15", "2.2.16", "2.2.17", "2.2.18", "2.2.19", "2.2.20"].includes(report.schema_version) || !value.client_action_ids || !unique(value.client_action_ids)
         || !value.client_action_ids.every(id=>value.actions.some(a=>a.id===id))) return false;
     } else if(Object.hasOwn(value,"client_action_ids")) return false;
     const constraints = deliveryOrderConstraints(report);
