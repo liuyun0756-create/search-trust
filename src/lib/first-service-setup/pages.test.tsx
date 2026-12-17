@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CaseApiError } from "@/lib/cases/errors";
 import { connectionCenterFixture } from "../../../e2e/fixtures/google";
 import { preflightFixture } from "../../../e2e/fixtures/preflight";
-import SetupPage from "@/app/cases/[caseId]/service-setup/page";
-import PreparePage from "@/app/cases/service/prepare/page";
-import NewClientPage from "@/app/cases/service/new/page";
+import SetupPage from "@/app/(app)/cases/[caseId]/service-setup/page";
+import PreparePage from "@/app/(app)/cases/service/prepare/page";
+import NewClientPage from "@/app/(app)/cases/service/new/page";
 
 const mocks = vi.hoisted(() => ({
   enabled: vi.fn(),

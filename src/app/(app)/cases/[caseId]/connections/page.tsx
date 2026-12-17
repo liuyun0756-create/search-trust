@@ -4,7 +4,7 @@ import { createServerClient } from "@/lib/supabase";
 import { ConnectionCenter } from "@/components/google/connection-center";
 import { createServerGoogleConnectionService } from "@/lib/google-connections";
 import { isLocalE2ETestMode } from "@/lib/e2e-v22/config";
-import { connectionCenterFixture } from "../../../../../e2e/fixtures/google";
+import { connectionCenterFixture } from "../../../../../../e2e/fixtures/google";
 
 export const metadata = { title: "Connection Center | SearchTrust", robots: { index: false, follow: false } };
 
