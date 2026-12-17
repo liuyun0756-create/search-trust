@@ -53,9 +53,27 @@ function request(){return new NextRequest(`http://localhost/api/v2/cases/${caseI
  'x-searchtrust-workflow-idempotency-key':args[4] as string,'idempotency-key':args[5] as string,'x-searchtrust-keyword-planning-revision':'1'},
  body:JSON.stringify({case_id:caseId,business_identity:identity,...scope,queries,search_language:'en',search_device:'mobile',supplemental_website_urls:[]})});}
 async function handlerResponse(rpc:(name:string,body:Record<string,unknown>)=>{single:()=>Promise<unknown>}){
+ // The new pre-reservation reads precede the same real conflict RPC.
+ const from=(table:string)=>{
+  const filters:Record<string,string>={};
+  const query={
+   select:()=>query,
+   eq:(name:string,value:string)=>{filters[name]=value;return query;},
+   maybeSingle:async()=>{
+    if(table==="workflow_charges"){
+     expect(filters).toEqual({id:workflow,user_id:owner,workflow_kind:"prospect"});
+     return {data:null,error:null};
+    }
+    expect(table).toBe("client_cases");
+    expect(filters).toEqual({id:caseId,user_id:owner,status:"active"});
+    return {data:{target_market:market},error:null};
+   },
+  };
+  return query;
+ };
  const submitDiscovery=vi.fn();
  const handlers=createProspectWorkflowHandlers({keywordsEnabled:()=>true,getCurrentUser:async()=>({userId:owner}),
-  createRepository:()=>new SupabaseProspectWorkflowRepository({rpc} as unknown as SupabaseClient),submitDiscovery,
+  createRepository:()=>new SupabaseProspectWorkflowRepository({rpc,from} as unknown as SupabaseClient),submitDiscovery,
   getDiscovery:vi.fn(),retryDiscovery:vi.fn()});
  const response=await handlers.POST(request(),{params:Promise.resolve({id:caseId})});
  expect(response.status).toBe(409);expect(await response.json()).toMatchObject({error:{code:'PLANNING_SETTINGS_CONFLICT'}});
