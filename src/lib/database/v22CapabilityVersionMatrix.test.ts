@@ -243,6 +243,9 @@ it("runs both real SQL lifecycles for every active registry version", async () =
     `);
     const filenames = (await readdir(fixtureDirectory)).filter(name => name.endsWith(".json"));
     const fixtures: Fixture[] = await Promise.all(filenames.map(async name => JSON.parse(await readFile(`${fixtureDirectory}/${name}`,"utf8"))));
+    // Guard the extended ceiling through store + reassessment, not only the collector.
+    expect(fixtures.some(f => String(f.manifest.ruleset_version)==="v22_capability_public_v26"
+      && f.report.keyword_visibility.rows.length===9)).toBe(true);
     expect([...new Set(fixtures.map(f => f.manifest.ruleset_version))].sort())
       .toEqual(active.map(row => row.ruleset_version));
     expect(active.map(row => row.report_version)).toEqual(expect.arrayContaining(["2.2.13","2.2.15","2.2.16","2.2.17","2.2.18","2.2.19","2.2.20"]));

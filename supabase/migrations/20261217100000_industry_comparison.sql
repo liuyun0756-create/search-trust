@@ -1050,7 +1050,7 @@ CREATE OR REPLACE FUNCTION public.validate_v22_keyword_visibility(p jsonb)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare v23 boolean=coalesce(p->>'schema_version' in ('2.2.18','2.2.19','2.2.20'),false); v jsonb=p->'keyword_visibility'; m jsonb; source public.data_snapshots;
+declare is_industry boolean=coalesce(p->>'schema_version'='2.2.20',false); v23 boolean=coalesce(p->>'schema_version' in ('2.2.18','2.2.19','2.2.20'),false); v jsonb=p->'keyword_visibility'; m jsonb; source public.data_snapshots;
  ref jsonb; row jsonb; item jsonb; record jsonb; run jsonb; a jsonb; channel text; field text; rid text; ep text;
  idx integer=0; k integer; h integer; grade text; ids integer; domain text;
 begin
@@ -1062,7 +1062,7 @@ begin
  if m->>'ruleset_version' is distinct from (case when p->>'schema_version'='2.2.15' then 'v22_capability_public_v20' when p->>'schema_version'='2.2.13' then 'v22_capability_public_v18' when p->>'schema_version'='2.2.12' then 'v22_capability_public_v17' when p->>'schema_version'='2.2.11' then 'v22_capability_public_v16' when p->>'schema_version'='2.2.10' then 'v22_capability_public_v15' else 'v22_capability_public_v14' end) or m->>'schema_version' is distinct from (case when p->>'schema_version'='2.2.15' then 'v22_analysis_input_v10' when p->>'schema_version'='2.2.13' then 'v22_analysis_input_v8' when p->>'schema_version'='2.2.12' then 'v22_analysis_input_v7' when p->>'schema_version'='2.2.11' then 'v22_analysis_input_v6' when p->>'schema_version'='2.2.10' then 'v22_analysis_input_v5' else 'v22_analysis_input_v4' end)
   or jsonb_typeof(v) is distinct from 'object' or v->>'schema_version' is distinct from 'keyword_visibility_v1'
   or v->>'window' is distinct from 'first_page' or jsonb_typeof(v->'rows') is distinct from 'array'
-  or jsonb_array_length(v->'rows') not between 3 and (case when p->>'schema_version'='2.2.20' then 10 else 5 end)
+  or jsonb_array_length(v->'rows') not between 3 and (case when is_industry then 10 else 5 end)
   or v-array['schema_version','window','rows','local_pack','organic','sample']<>'{}'::jsonb
  then raise exception 'CAPABILITY_KEYWORDS_INVALID'; end if;
  select value into ref from jsonb_array_elements(m->'snapshots') where value->>'source_kind'='serp';
@@ -1490,7 +1490,7 @@ begin
     ('public.v22_a3_report_shape(jsonb)','feca6285138fe12bc9c80c64f307d0c4','dc33dfdaf7d69c78e72c4b31b12ee575','{postgres=X/postgres,service_role=X/postgres}'),
     ('public.v22_capability_versions()','2e80716fd6d04b9d8dce73ea9b7a02a8','c06b2b3480d34cc5af3dda70e5b1e4c3','{postgres=X/postgres,service_role=X/postgres}'),
     ('public.validate_v22_gbp_comparison(jsonb,boolean,text)','3a6025b29f9d52f26b43639b8d5d1171','b709312ae110b76417754bdc66f2fa90','{postgres=X/postgres}'),
-    ('public.validate_v22_keyword_visibility(jsonb)','2c1531f700b113a6a14e4dd4dd19f5cd','37aad253a4d9b700ce03f52142b94621','{postgres=X/postgres,service_role=X/postgres}'),
+    ('public.validate_v22_keyword_visibility(jsonb)','c17055e4f346dc4eefd9edba1ac373cb','6e0617a499e9ebba3a936427c3f68793','{postgres=X/postgres,service_role=X/postgres}'),
     ('public.validate_v22_possible_reasons(jsonb,boolean,text)','dbc87782b034821a4caab92f8585c0be','76810bf55a10337462d2cb37a384bde5','{postgres=X/postgres}'),
     ('public.validate_v22_reassessment_report(jsonb,boolean,text)','7e500d225afde335182b99b8255c958e','31b0c2dc4458f397c00c24ecbe47ba51','{postgres=X/postgres}'),
     ('public.validate_v22_target_keyword_settings(jsonb)','bff6182c7d4ed03e7b96068ee419e14f','35cc9ea07eb51f89886443259f33a952','{postgres=X/postgres,service_role=X/postgres}'),
