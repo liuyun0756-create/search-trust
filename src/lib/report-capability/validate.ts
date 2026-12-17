@@ -1,4 +1,4 @@
-import { customerReportVersion, isCustomerReport, INDUSTRY_REPORT_MANIFEST, NARRATIVE_REPORT_MANIFEST, CUSTOMER_REPORT_MANIFEST } from "./customer-report-version";
+import { customerReportVersion, isCustomerReport, INDUSTRY_REPORT_SCHEMA, INDUSTRY_REPORT_MANIFEST, NARRATIVE_REPORT_MANIFEST, CUSTOMER_REPORT_MANIFEST } from "./customer-report-version";
 import {actionAdviceValid} from "./action-advice";
 import {localEntityCoverageValid} from "./local-entity-coverage";
 import {possibleReasonsValid} from "./possible-reasons";
@@ -139,6 +139,14 @@ export function validateCapabilityReport(value: unknown): CapabilityValidation {
     const v23 = !!customerVersion;
     const reviews = value.input_manifest.ruleset_version === "v22_capability_public_v22"
       || (v23 && value.input_manifest.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3"));
+    const industry = value.customer_narrative?.industry;
+    if ((value.schema_version === INDUSTRY_REPORT_SCHEMA) !== Boolean(industry) ||
+        (!industry && (value.input_manifest.keyword_queries?.length ?? 0)>5))return invalid;
+    if(industry && (industry.local_leads.some(lead=>{
+      const row=value.customer_narrative?.search_rows.find(r=>r.query===lead.query);
+      return !row || row[lead.channel].position !== lead.customer || lead.position>=lead.customer || lead.position<1 ||
+        lead.peer_index<1 || !value.gbp_comparison?.rows[lead.peer_index];
+    }) || industry.signals.length!==(value.gbp_comparison?.rows.length??0)))return invalid;
     if (isCustomerReport(value.schema_version) !== v23
       || customerVersion && customerVersion[1] !== value.schema_version
       || (!v23 && (Boolean(inheritance) !== ["2.2.16", "2.2.17"].includes(value.schema_version)

@@ -1294,10 +1294,11 @@ begin
   if p_report->>'schema_version' = '2.2.20' then
     if manifest->>'ruleset_version' is distinct from 'v22_capability_public_v26'
        or manifest->>'schema_version' is distinct from 'v22_analysis_input_v15'
+       or jsonb_typeof(narrative#>'{industry,local_leads}') is distinct from 'array'
        or jsonb_typeof(narrative->'industry') is distinct from 'object'
        or narrative#>'{industry,revision}' is distinct from '1'::jsonb
        or coalesce(narrative#>>'{industry,profile}','') not in ('generic','plumbing_hvac')
-       or ((narrative->'industry') - array['revision','profile','mode_hint','services','signals','page_signals','extra_categories','replies']) <> '{}'::jsonb
+       or ((narrative->'industry') - array['local_leads','revision','profile','mode_hint','services','signals','page_signals','extra_categories','replies']) <> '{}'::jsonb
     then raise exception 'CAPABILITY_INDUSTRY_INVALID'; end if;
     foreach field_name in array array['signals','extra_categories','replies'] loop
       if jsonb_array_length(narrative->'industry'->field_name) is distinct from coalesce(jsonb_array_length(p_report#>'{gbp_comparison,rows}'),0)
@@ -1310,6 +1311,31 @@ begin
         where not coalesce((r.value#>'{metrics,categories,value}') ? c,false)
         or coalesce((p_report#>'{gbp_comparison,rows,0,metrics,categories,value}') ? c,true))
     loop raise exception 'CAPABILITY_INDUSTRY_BINDING_INVALID'; end loop;
+    -- Each lead must share the customer's query and channel, with the exact
+    -- peer CID in both the Google result and the frozen competitor profile.
+    for item in select value from jsonb_array_elements(narrative#>'{industry,local_leads}') loop
+      path = string_to_array(split_part(item->>'evidence_ref',':/payload/',2),'/');
+      if not exists(
+        select 1 from jsonb_array_elements(manifest->'snapshots') r
+        join public.data_snapshots s on s.id=(r->>'snapshot_id')::uuid
+        cross join jsonb_array_elements(manifest->'snapshots') peer
+        join public.data_snapshots p on p.id=(peer->>'snapshot_id')::uuid
+        where r->>'source_kind'='serp' and peer->>'source_kind'='competitor'
+          and s.case_id=(manifest->>'case_id')::uuid and p.case_id=s.case_id
+          and s.payload_checksum=r->>'payload_checksum' and p.payload_checksum=peer->>'payload_checksum'
+          and split_part(item->>'evidence_ref',':',1)=r->>'snapshot_id'
+          and array_length(path,1)=5 and path[1]='query_runs' and path[3]='results' and path[5]='position'
+          and path[2] ~ '^[0-9]+$' and path[4] ~ '^[0-9]+$'
+          and item->>'channel' in ('maps','local_pack') and (item->>'peer_index')::int between 1 and 3
+          and s.normalized_payload#>path=item->'position'
+          and s.normalized_payload#>>array['query_runs',path[2],'query']=item->>'query'
+          and s.normalized_payload#>>array['query_runs',path[2],'results',path[4],'result_type']=item->>'channel'
+          and s.normalized_payload#>>array['query_runs',path[2],'results',path[4],'provider_cid'] =
+            p.normalized_payload#>>array['competitors',((item->>'peer_index')::int-1)::text,'public_gbp','provider_cid']
+          and narrative#>array['search_rows',path[2],item->>'channel','position']=item->'customer'
+          and (item->>'customer')::int>(item->>'position')::int
+      ) then raise exception 'CAPABILITY_INDUSTRY_BINDING_INVALID'; end if;
+    end loop;
     narrative = narrative - 'industry';
   elsif p_report->>'schema_version' is distinct from '2.2.19' then
     if p_report ? 'customer_narrative' then raise exception 'CAPABILITY_NARRATIVE_INVALID'; end if;
@@ -1447,7 +1473,7 @@ begin
     ('public.validate_v22_possible_reasons(jsonb,boolean,text)','dbc87782b034821a4caab92f8585c0be','76810bf55a10337462d2cb37a384bde5','{postgres=X/postgres}'),
     ('public.validate_v22_reassessment_report(jsonb,boolean,text)','7e500d225afde335182b99b8255c958e','31b0c2dc4458f397c00c24ecbe47ba51','{postgres=X/postgres}'),
     ('public.validate_v22_target_keyword_settings(jsonb)','bff6182c7d4ed03e7b96068ee419e14f','35cc9ea07eb51f89886443259f33a952','{postgres=X/postgres,service_role=X/postgres}'),
-    ('public.validate_v24_customer_narrative(jsonb,boolean)','748ab324b578b83f0f75cfad5ac0dd20','a6f2d5685d104cd631aba96203d0a8c9','{postgres=X/postgres}')
+    ('public.validate_v24_customer_narrative(jsonb,boolean)','c4d67ccb557eb182aa8396b25b4cf711','383682415ea10e9c872a255c561f3153','{postgres=X/postgres}')
   ) v(signature, body_md5, definition_md5, acl) loop
     if not exists (select 1 from pg_proc p where p.oid=to_regprocedure(expected.signature)
       and md5(p.prosrc)=expected.body_md5 and md5(pg_get_functiondef(p.oid))=expected.definition_md5

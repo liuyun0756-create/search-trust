@@ -334,6 +334,13 @@ export type ObservedAt = string;
 export type Value2 = number;
 export type ValueSource = "profile" | "maps";
 export type ExtraCategories = string[][];
+export type Channel = "maps" | "local_pack";
+export type Customer = number;
+export type EvidenceRef1 = string;
+export type PeerIndex = number;
+export type Position = number;
+export type Query = string;
+export type LocalLeads = LocalLead[];
 export type ModeHint = "unknown" | "service_area";
 export type PageSignals = string[];
 export type Profile = "generic" | "plumbing_hvac";
@@ -361,16 +368,16 @@ export type RatingLeadOver = number | null;
  */
 export type ReviewGap = [] | [number] | [number, number] | [number, number, number];
 export type ReviewLeadOver = number | null;
-export type EvidenceRef1 = string;
+export type EvidenceRef2 = string;
 export type Kind2 = "same_day_service";
 export type SchemaVersion2 = "customer_narrative_v1";
 export type EvidenceRefs3 = string[];
-export type Position = number | null;
+export type Position1 = number | null;
 export type Reason3 = string;
 export type Status4 = "observed" | "not_detected" | "not_checked";
 export type PageOneDirectories = string[];
 export type PageOnePeers = string[];
-export type Query = string;
+export type Query1 = string;
 /**
  * @maxItems 10
  */
@@ -630,7 +637,7 @@ export type CheckedCount = number;
  * @maxItems 100
  */
 export type EvidencePaths = string[];
-export type Position1 = number | null;
+export type Position2 = number | null;
 export type RankSource = ("provider_position" | "response_order") | null;
 export type Reason6 =
   | "observed"
@@ -648,7 +655,7 @@ export type Reason6 =
 export type RecordIds = string[];
 export type Status8 = "observed" | "not_detected" | "not_checked";
 export type UnreadResultsAtLeast = number | null;
-export type Query1 = string;
+export type Query2 = string;
 export type Device = "mobile" | "desktop";
 export type Language = string;
 export type Latitude1 = number | null;
@@ -1257,6 +1264,7 @@ export interface ProfileObservation {
  */
 export interface IndustryComparison {
   extra_categories: ExtraCategories;
+  local_leads: LocalLeads;
   mode_hint: ModeHint;
   page_signals: PageSignals;
   profile: Profile;
@@ -1264,6 +1272,18 @@ export interface IndustryComparison {
   revision: Revision;
   services: Services;
   signals: Signals;
+}
+/**
+ * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
+ * via the `definition` "LocalLead".
+ */
+export interface LocalLead {
+  channel: Channel;
+  customer: Customer;
+  evidence_ref: EvidenceRef1;
+  peer_index: PeerIndex;
+  position: Position;
+  query: Query;
 }
 export interface Services {
   [k: string]: string;
@@ -1294,7 +1314,7 @@ export interface PageIssue {
  * via the `definition` "ServiceObservation".
  */
 export interface ServiceObservation {
-  evidence_ref: EvidenceRef1;
+  evidence_ref: EvidenceRef2;
   kind: Kind2;
 }
 /**
@@ -1307,7 +1327,7 @@ export interface SearchRow {
   organic: SearchPosition;
   page_one_directories: PageOneDirectories;
   page_one_peers: PageOnePeers;
-  query: Query;
+  query: Query1;
 }
 /**
  * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
@@ -1315,7 +1335,7 @@ export interface SearchRow {
  */
 export interface SearchPosition {
   evidence_refs: EvidenceRefs3;
-  position: Position;
+  position: Position1;
   reason: Reason3;
   status: Status4;
 }
@@ -1579,7 +1599,7 @@ export interface KeywordRow {
   local_pack: KeywordPosition;
   maps: KeywordPosition;
   organic: KeywordPosition;
-  query: Query1;
+  query: Query2;
 }
 /**
  * This interface was referenced by `SearchTrustCapabilityContracts2225Reports2222242252262272282292210221122122213221522162217221822192220DeliveryV1V2V3`'s JSON-Schema
@@ -1588,7 +1608,7 @@ export interface KeywordRow {
 export interface KeywordPosition {
   checked_count: CheckedCount;
   evidence_paths: EvidencePaths;
-  position?: Position1;
+  position?: Position2;
   rank_source?: RankSource;
   reason: Reason6;
   record_ids: RecordIds;

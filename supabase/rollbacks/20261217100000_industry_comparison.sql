@@ -22,7 +22,7 @@ begin
     ('public.validate_v22_possible_reasons(jsonb,boolean,text)','dbc87782b034821a4caab92f8585c0be','76810bf55a10337462d2cb37a384bde5','{postgres=X/postgres}'),
     ('public.validate_v22_reassessment_report(jsonb,boolean,text)','7e500d225afde335182b99b8255c958e','31b0c2dc4458f397c00c24ecbe47ba51','{postgres=X/postgres}'),
     ('public.validate_v22_target_keyword_settings(jsonb)','bff6182c7d4ed03e7b96068ee419e14f','35cc9ea07eb51f89886443259f33a952','{postgres=X/postgres,service_role=X/postgres}'),
-    ('public.validate_v24_customer_narrative(jsonb,boolean)','748ab324b578b83f0f75cfad5ac0dd20','a6f2d5685d104cd631aba96203d0a8c9','{postgres=X/postgres}')
+    ('public.validate_v24_customer_narrative(jsonb,boolean)','c4d67ccb557eb182aa8396b25b4cf711','383682415ea10e9c872a255c561f3153','{postgres=X/postgres}')
   ) v(signature, body_md5, definition_md5, acl) loop
     if not exists (select 1 from pg_proc p where p.oid=to_regprocedure(expected.signature)
       and md5(p.prosrc)=expected.body_md5 and md5(pg_get_functiondef(p.oid))=expected.definition_md5
