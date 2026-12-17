@@ -11,7 +11,7 @@ export const metadata={robots:{index:false,follow:false},title:'Offline confirme
 export default async function Page({searchParams}:{searchParams:Promise<{view?:string}>}){
  if(!isLocalE2ETestMode())notFound();
  const {view}=await searchParams;
- if(!view)return <NewCaseWorkspace keywordsEnabled/>;
+ if(!view||view==="industry")return <NewCaseWorkspace keywordsEnabled industryEnabled={view==="industry"}/>;
  const checked=validateCapabilityReport(sample);if(!checked.ok)throw Error('Invalid local confirmed keyword fixture');
  const advisor=view==='advisor';
  return <main className="bg-[#f7faf7] p-6"><nav className="mx-auto mb-6 flex max-w-4xl gap-6"><Link href="/e2e/target-keywords?view=client">Client preview</Link><Link href="/e2e/target-keywords?view=advisor">Advisor preview</Link></nav><p className="mx-auto mb-6 max-w-4xl">Synthetic v14 report · mock collection · no real credits or providers.</p><CapabilityReportDocument document={projectCapabilityReport(checked.report,undefined,!advisor)} technicalDetails={advisor}/></main>;

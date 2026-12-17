@@ -96,7 +96,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
   const keywordMode=keywordsEnabled&&draft.schema_version===KEYWORD_DRAFT_SCHEMA_VERSION&&draft.goal==="win_new_client";
   const planningActive=planningEnabled||keywordMode;
   const keywordScope=useMemo<KeywordScope|null>(()=>draft.business_confirmation?{primary_service:draft.business_confirmation.primary_service,target_market:draft.business_confirmation.target_market}:null,[draft.business_confirmation]);
-  const keywordProblem=keywordMode&&(!draft.target_keywords?.binding||!checkedKeywordQueries(draft.target_keywords.items.map(k=>k.query)))
+  const keywordProblem=keywordMode&&(!draft.target_keywords?.binding||!checkedKeywordQueries(draft.target_keywords.items.map(k=>k.query),industryEnabled?10:5))
     ?"Confirm and save the target keywords before continuing. Return to step 2."
     :keywordMode&&draft.discovery_keywords&&(JSON.stringify(draft.target_keywords?.items.map(k=>k.query))!==JSON.stringify(draft.discovery_keywords.queries)||(planning.ready&&JSON.stringify(planning.keywordQueries)!==JSON.stringify(draft.discovery_keywords.queries)))
       ?"Target keywords no longer match the confirmed discovery. Start a new Case check; this workflow will not collect again.":null;
