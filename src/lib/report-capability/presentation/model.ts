@@ -14,6 +14,7 @@ export type PublicDocument = {
 };
 export type Source = Block & {
   id: string;
+  service?: string;
   incomplete?: boolean;
   technical?: boolean;
   parent?: string;

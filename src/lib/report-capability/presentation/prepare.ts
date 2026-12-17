@@ -44,12 +44,12 @@ export async function preparePresentation(
   const technical = sheet.edits.some(
     (e) => e.hidden && sources.find((s) => s.id === e.id)?.technical,
   );
-  const notes = sheet.edits.flatMap((e, index) =>
+  const notes = sheet.edits.flatMap((e) =>
     e.hidden
       ? []
       : warnings(sources, e).map(
           (note) =>
-            `Block ${index + 1} · ${sources.find((s) => s.id === e.id)?.kind ?? "advisor"}: ${note}`,
+            `${e.text[0]?.slice(0,100) || "Advisor note"}: ${note}`,
         ),
   );
   const snapshot: Snapshot = {

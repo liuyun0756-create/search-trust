@@ -34,7 +34,7 @@ export function parsePlanningSettings(value:unknown,siteUrl:string):PlanningSett
     }
   }catch{return null;}
   if(v2){
-    const items=parseTargetKeywords(value.target_keywords),scope=value.keyword_scope,confirmed=value.keyword_confirmation;
+    const items=parseTargetKeywords(value.target_keywords,10),scope=value.keyword_scope,confirmed=value.keyword_confirmation;
     if(!items||!record(scope)||!keys(scope,["primary_service","target_market"])||typeof scope.primary_service!=="string"||!scope.primary_service.trim()||scope.primary_service.length>200||!isTargetMarket(scope.target_market)
       ||(confirmed!==null&&(!record(confirmed)||!keys(confirmed,["confirmed_by","confirmed_at"])||typeof confirmed.confirmed_by!=="string"||!/^[-0-9a-f]{36}$/i.test(confirmed.confirmed_by)||typeof confirmed.confirmed_at!=="string"||!Number.isFinite(Date.parse(confirmed.confirmed_at)))))return null;
     return {...structuredClone(value),target_keywords:items} as PlanningSettings;

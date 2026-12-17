@@ -38,7 +38,7 @@ const discoveryRequestSchema = {
     business_identity: { $ref: "#/$defs/BusinessIdentity" },
     primary_service: { type: "string", minLength: 1, maxLength: 200 },
     target_market: { $ref: "#/$defs/TargetMarket" },
-    queries: { type: "array", minItems: 3, maxItems: 5, items: { type: "string" } },
+    queries: { type: "array", minItems: 3, maxItems: 10, items: { type: "string" } },
     search_language: { type: "string", minLength: 2, maxLength: 12, pattern: "^[A-Za-z0-9-]+$" },
     search_device: { enum: ["desktop", "mobile"] },
     supplemental_website_urls: { type: "array", maxItems: 3, items: { type: "string", format: "uri" } },

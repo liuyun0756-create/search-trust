@@ -105,7 +105,7 @@ export function parseDraft(value: unknown, now = new Date()): NewCaseDraft | nul
     const selection=value.target_keywords,binding=value.discovery_keywords;
     if(binding!==null&&!validKeywordBinding(binding))return null;
     if(selection!==null){
-      if(!object(selection)||Object.keys(selection).sort().join()!=="binding,case_id,items"||!Array.isArray(selection.items)||selection.items.length>5
+      if(!object(selection)||Object.keys(selection).sort().join()!=="binding,case_id,items"||!Array.isArray(selection.items)||selection.items.length>10
        ||!selection.items.every((k:TargetKeyword)=>k&&typeof k.query==="string"&&k.query.length<=10000&&["seo","system_accepted"].includes(k.origin)&&Array.isArray(k.suggestion_refs)&&k.suggestion_refs.length<=10&&k.suggestion_refs.every(r=>typeof r==="string"&&r.length<=300))
        ||(selection.case_id!==null&&(typeof selection.case_id!=="string"||!uuidV4.test(selection.case_id)))
        ||(selection.binding!==null&&!validKeywordBinding(selection.binding)))return null;

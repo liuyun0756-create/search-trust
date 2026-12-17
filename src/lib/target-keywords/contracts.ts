@@ -8,14 +8,14 @@ export type KeywordBinding={schema_version:'v22_target_keyword_binding_v1';queri
 export type KeywordDraft={items:TargetKeyword[];binding:KeywordBinding|null;case_id:string|null};
 export type KeywordSuggestion={query:string;source:string;ref:string};
 
-export function checkedKeywordQueries(value:unknown):string[]|null{
- if(!Array.isArray(value)||value.length<3||value.length>5)return null;
+export function checkedKeywordQueries(value:unknown,limit:5|10=5):string[]|null{
+ if(!Array.isArray(value)||value.length<3||value.length>limit)return null;
  const queries:string[]=[];
  for(const q of value){if(typeof q!=='string')return null;const clean=q.trim();if(!clean||Array.from(clean).length>300||/[\u0000-\u001f]/.test(clean))return null;queries.push(clean);}
  return new Set(queries.map(casefold)).size===queries.length?queries:null;
 }
-export function parseTargetKeywords(value:unknown):TargetKeyword[]|null{
- if(!Array.isArray(value)||!checkedKeywordQueries(value.map(v=>v?.query)))return null;
+export function parseTargetKeywords(value:unknown,limit:5|10=5):TargetKeyword[]|null{
+ if(!Array.isArray(value)||!checkedKeywordQueries(value.map(v=>v?.query),limit))return null;
  if(!value.every(v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join()==='origin,query,suggestion_refs'
   &&['seo','system_accepted'].includes(v.origin)&&Array.isArray(v.suggestion_refs)&&v.suggestion_refs.length<=10
   &&v.suggestion_refs.every((r:unknown)=>typeof r==='string'&&r.length>0&&r.length<=300)))return null;
@@ -25,7 +25,7 @@ export function validKeywordBinding(v:unknown):v is KeywordBinding{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const x=v as KeywordBinding;
  return Object.keys(x).sort().join()==='planning_revision,queries,queries_digest,schema_version'
-  &&x.schema_version==='v22_target_keyword_binding_v1'&&checkedKeywordQueries(x.queries)!==null
+  &&x.schema_version==='v22_target_keyword_binding_v1'&&checkedKeywordQueries(x.queries,10)!==null
   &&x.queries.every(q=>q===q.trim())&&/^sha256:[a-f0-9]{64}$/.test(x.queries_digest)
   &&Number.isSafeInteger(x.planning_revision)&&x.planning_revision>0&&x.planning_revision<=2147483647;
 }

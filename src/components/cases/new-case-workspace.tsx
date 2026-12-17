@@ -69,7 +69,7 @@ function planningBlockedMessage(status: PlanningStatus) {
   }
 }
 
-export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false}:{planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
+export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,industryEnabled=false}:{industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
   const [draft, setDraft] = useState<NewCaseDraft>(() => createNewCaseDraft(undefined,undefined,{target_keywords_enabled:keywordsEnabled}));
   const [editingKeywordScope,setEditingKeywordScope]=useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -730,7 +730,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false}:{
             {draft.stage === "preflight_running" && <PreflightStatus kind="loading" title="Checking the public evidence surface" message="We’re resolving the business website, public profile, service, market, and available analysis modules." />}
             {draft.stage === "preflight_failed" && <PreflightStatus kind="error" title="Preflight needs attention" message={draft.preflight_error?.message ?? "The public data check could not be completed."} onRetry={() => void startPreflight({ goal: draft.goal, site_url: draft.site_url, gbp_url: draft.gbp_url })} />}
             {draft.stage === "business_confirmation" && draft.preflight && (!keywordMode||!draft.business_confirmation||editingKeywordScope) && <BusinessMatchStep key={draft.preflight.preflight_id} preflight={draft.preflight} submittedGbpUrl={draft.gbp_url} initialConfirmation={draft.business_confirmation} onConfirm={confirmBusiness} onEditSource={() => setDraft((current) => reduceWorkspaceState(current, { type: "CHANGE_SOURCE", goal: current.goal, site_url: current.site_url, gbp_url: current.gbp_url }))} />}
-            {keywordMode&&draft.stage==="business_confirmation"&&draft.preflight&&keywordScope&&draft.business_confirmation&&!editingKeywordScope?<TargetKeywordSetup
+            {keywordMode&&draft.stage==="business_confirmation"&&draft.preflight&&keywordScope&&draft.business_confirmation&&!editingKeywordScope?<TargetKeywordSetup industry={industryEnabled}
               caseId={paymentHandoff.caseId} profileUrl={draft.business_confirmation.business_identity.public_gbp_url??null} scope={keywordScope} preflight={draft.preflight} value={draft.target_keywords??null}
               onEdit={items=>setDraft(current=>reduceWorkspaceState(current,{type:"EDIT_TARGET_KEYWORDS",items}))}
               onConfirm={value=>setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value}))}
@@ -757,7 +757,12 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false}:{
             )}
             {draft.stage === "competitor_discovery_running" && <PreflightStatus kind="loading" title="Finding qualified local competitors" message={draft.discovery_status?.message ?? "The durable discovery task is checking market results and validating candidate websites."} progress={draft.discovery_status?.progress} />}
             {draft.stage === "competitor_discovery_failed" && <PreflightStatus kind="error" title="Competitor discovery needs attention" message={draft.discovery_error?.message ?? "The competitor search could not be completed."} onRetry={draft.discovery_error?.retryable === false ? undefined : () => void retryDiscovery()} onEdit={editBusinessScope} editLabel="Edit business scope" />}
-            {draft.stage === "competitor_confirmation" && draft.discovery_status?.result && <CompetitorConfirmationStep status={draft.discovery_status} selectedIds={draft.selected_competitor_ids} onSelectionChange={(competitor_ids) => setDraft((current) => reduceWorkspaceState(current, { type: "SELECT_COMPETITORS", competitor_ids }))} onConfirm={() => setDraft((current) => reduceWorkspaceState(current, { type: "CONFIRM_COMPETITORS" }))} onRerun={(urls) => draft.business_confirmation && void startDiscovery(draft.business_confirmation, urls)} onEditScope={editBusinessScope} />}
+            {draft.stage === "competitor_confirmation" && draft.discovery_status?.result && (industryEnabled&&keywordMode?<section className="space-y-5">
+              <h2 className="text-xl font-semibold">Your local comparison</h2>
+              {draft.discovery_status.result.candidates.map(c=><div key={c.competitor_id}><strong>{c.business_name}</strong><p>{c.relevance_reason}</p></div>)}
+              {draft.discovery_status.result.ready_for_confirmation?<button className="rounded-lg bg-[#26432e] p-3 text-white" onClick={()=>setDraft(current=>reduceWorkspaceState(reduceWorkspaceState(current,{type:"SELECT_COMPETITORS",competitor_ids:current.discovery_status?.result?.candidates.map(c=>c.competitor_id)??[]}),{type:"CONFIRM_COMPETITORS"}))}>Continue with these local peers</button>:<p role="alert">Not enough local businesses with a matching Google profile. Review your service and market.</p>}
+              <button className="ml-3 underline" onClick={editBusinessScope}>Edit business scope</button>
+            </section>:<CompetitorConfirmationStep status={draft.discovery_status} selectedIds={draft.selected_competitor_ids} onSelectionChange={(competitor_ids) => setDraft((current) => reduceWorkspaceState(current, { type: "SELECT_COMPETITORS", competitor_ids }))} onConfirm={() => setDraft((current) => reduceWorkspaceState(current, { type: "CONFIRM_COMPETITORS" }))} onRerun={(urls) => draft.business_confirmation && void startDiscovery(draft.business_confirmation, urls)} onEditScope={editBusinessScope} />)}
             {draft.stage === "coverage" && <CoverageStep draft={draft} continueDisabled={planningBlocked||!!keywordProblem} continueDisabledReason={keywordProblem??(planningBlocked ? planningMessage : undefined)} onContinue={continueAfterCoverage} onBack={() => setDraft((current) => reduceWorkspaceState(current, { type: "EDIT_COMPETITORS" }))} />}
             {draft.stage === "auth_handoff" && (
               isSignedIn ? (

@@ -1,3 +1,4 @@
+import {industryIssues,industryRows} from "./industry-view";
 import type { CapabilityReport, DeliveryRevision } from "./generated/types";
 import { gbpComparisonView, GBP_LABELS } from "./gbp-comparison";
 import { narrativeCopy, reviewGapFact } from "./customer-narrative";
@@ -64,11 +65,10 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
     };
     return impact(b) - impact(a);
   }) : priorities;
-  const issueEntries = ordered.filter(family => (family === "review_market" && reviewGap)
+  const candidates = ordered.filter(family => (family === "review_market" && reviewGap)
     || visibleActions.some(action => action.id.startsWith(`ac_${family}_`)))
     .filter(family => !narrative || family !== "restore_site" || pageFixes.length > 0)
-    .slice(0, 3).map(family => {
-      onFamily?.(family);
+    .slice(0, narrative?.industry?priorities.length:3).map(family => {
       const [title, problem, importance, remedy] = issueCopy[family];
       const comparison = family !== "review_market" ? null : reviewGap ? {
         title: "You have fewer reviews than comparable businesses",
@@ -92,7 +92,7 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
           } catch { return []; }
         }).filter((path, index, paths) => paths.indexOf(path) === index).slice(0, 2) : [];
       return {
-        issue: {
+        family,issue: {
           title: page ? `Fix access to ${label}` : comparison?.title ?? title,
           problem: page ? `Your ${target} page ${page.http_status ? `returned HTTP ${page.http_status}` : "asked search engines to leave it out"} when checked.` : duplicatePaths.length > 1 ? `${list.format(duplicatePaths)} used the same page title when checked.` : comparison?.problem ?? problem,
           importance: comparison
@@ -103,6 +103,8 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
         nextStep: comparison?.nextStep ?? issueRemedy,
       };
     });
+  const issueEntries=industryIssues(report,candidates);
+  issueEntries.forEach(entry=>onFamily?.(entry.family));
   const gbp = report.gbp_comparison && gbpComparisonView(report.gbp_comparison, true);
   const businesses = gbp?.rows.slice(0, 4) ?? [];
   const table = coreMetrics.map(metric => ({
@@ -121,6 +123,7 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
     }),
   }));
   const pages = pageMetrics.flatMap(([metric, label]) => {
+    if(narrative?.industry && !narrative.industry.page_signals.includes(metric))return [];
     const observedCount = businesses.filter((_, index) =>
       report.landing_page_comparison?.rows[index]?.metrics[metric]?.status === "observed").length;
     if (narrative && observedCount < 2) return [];
@@ -143,7 +146,7 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
     issues: issueEntries.map(entry => entry.issue),
     comparison: businesses.length ? {
       businesses: businesses.map(row => row.name),
-      rows: [...table.filter(row => !narrative || row.values.some(value => value !== "Not assessed")), ...pages],
+      rows: [...table.filter(row => !narrative || row.values.some(value => value !== "Not assessed")), ...industryRows(report), ...pages],
     } : null,
     nextSteps: issueEntries.map(entry => entry.nextStep),
   };
