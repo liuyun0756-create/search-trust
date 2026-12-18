@@ -1,6 +1,6 @@
 "use client";
 
-import {profileConflict} from "@/lib/preflight-v22/domain-conflict";
+import {branchEvidence, profileConflict} from "@/lib/preflight-v22/domain-conflict";
 
 import { AlertCircle, ArrowRight, CheckCircle2, Globe2, HelpCircle, MapPin, MapPinned, MinusCircle, PencilLine, SearchCheck, Store } from "lucide-react";
 import { FormEvent, useState } from "react";
@@ -48,25 +48,33 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
   const [marketName, setMarketName] = useState(initialTargetMarket?.display_name ?? "");
   const [gbpUrl, setGbpUrl] = useState(initialConfirmation?.business_identity.public_gbp_url ?? candidate?.business.public_gbp_url ?? submittedGbpUrl ?? "");
   const [validationError, setGbpError] = useState<string | null>(null);
-  const conflict = profileConflict(preflight, gbpUrl);
+  const branch = branchEvidence(preflight, selectedIndex, traceableGoogleMapsUrl(gbpUrl) ?? "");
+  const enteredBranch = submittedGbpUrl && branchEvidence(preflight, selectedIndex, submittedGbpUrl);
+  const conflict = profileConflict(preflight, gbpUrl) ?? (branch === "conflict" || enteredBranch === "conflict"
+    ? "This listing ID differs from the selected profile. Choose the matching branch or run a new check."
+    : null);
   const gbpError = validationError ?? conflict;
 
   const primaryLocationBase = initialPrimaryLocation;
   const targetMarketBase = initialTargetMarket;
   const comparisons = candidate?.field_comparisons ?? [];
-  const exactMatches = comparisons.filter((comparison) => displayStatus(comparison) === "exact_match").length;
-  const hasMissingEvidence = comparisons.some((comparison) => displayStatus(comparison) === "error");
-  const hasConflict = Boolean(conflict) || comparisons.some((comparison) => displayStatus(comparison) === "not_matched");
-  const hasPartialMatch = comparisons.some((comparison) => displayStatus(comparison) === "partial_match");
+  const hasMissingEvidence = comparisons.some(c => displayStatus(c) === "error");
+  const hasDifference = comparisons.some(c => displayStatus(c) === "not_matched");
+  const hasPartialMatch = comparisons.some(c => displayStatus(c) === "partial_match");
+  const strong = !conflict && !!branch && !candidate.requires_confirmation;
   const verdict = !candidate
-    ? { label: "Manual confirmation required", detail: "No complete public identity was formed automatically. Confirm every Case field below and provide a traceable GBP listing.", tone: "attention" as const }
-    : hasConflict
-      ? { label: "Identity conflict needs review", detail: "Observed website and public GBP values differ for at least one business field. Confirm the correct business and branch before continuing.", tone: "conflict" as const }
-      : hasMissingEvidence
-        ? { label: "Public evidence is incomplete", detail: "At least one field was not observed on one or both sources, or could not be checked. A missing observation does not establish a business mismatch. Confirm the Case details below.", tone: "attention" as const }
-        : hasPartialMatch
-          ? { label: "Identity partially overlaps", detail: "The sources appear related, but at least one field is not identical. Check the details before confirming the Case.", tone: "attention" as const }
-          : { label: "Public identity is aligned", detail: "The checked website and GBP fields point to the same business. You still set the service and market the report should cover.", tone: "aligned" as const };
+    ? { label: "Manual confirmation required", detail: "No complete public identity was formed automatically. Confirm every Case field below and provide a traceable GBP listing.", tone: "attention" }
+    : conflict
+      ? { label: "Identity conflict needs review", detail: "The website domain or listing ID conflicts with the selected profile. Check the branch before continuing.", tone: "conflict" }
+      : strong
+        ? { label: "Business profile matched", detail: "The listing ID and website domain identify this business. Review contact details separately. This automatic match is not a manual confirmation.", tone: "aligned" }
+        : hasDifference || candidate.requires_confirmation
+          ? { label: "Check the selected profile", detail: "Check the listing and website before continuing. Different contact details alone do not establish an identity conflict.", tone: "attention" }
+          : hasMissingEvidence
+            ? { label: "Public evidence is incomplete", detail: "A missing observation does not establish a business mismatch. Confirm the Case details below.", tone: "attention" }
+            : hasPartialMatch
+              ? { label: "Identity partially overlaps", detail: "The sources appear related, but at least one field is not identical. Check the details before confirming the Case.", tone: "attention" }
+              : { label: "Public identity is aligned", detail: "The checked website and GBP fields agree. Check the selected listing before continuing.", tone: "aligned" };
 
   function choose(index: number) {
     const next = preflight.identity_candidates[index];
@@ -153,8 +161,8 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#647466]">{verdict.detail}</p>
         </div>
         <div className="grid grid-cols-2 gap-px bg-[#e3eae2] text-[#26432e] lg:min-w-[250px]">
-          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{exactMatches}/{comparisons.length || 4}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">fields aligned</span></div>
-          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{candidate?.confidence ?? "—"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">source confidence</span></div>
+          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{strong ? branch + " + domain" : conflict ? "Conflict" : "Review"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">branch evidence</span></div>
+          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{strong ? "high" : conflict ? "low" : "Unverified"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">identity confidence</span></div>
         </div>
       </div>
 
@@ -171,7 +179,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
               const Icon = meta.icon;
               return (
                 <div key={comparison.field} className="grid gap-4 px-1 py-5 first:pt-4 sm:grid-cols-[160px_1fr_1fr_165px] sm:items-start sm:gap-5 sm:px-4">
-                  <div><p className="text-sm font-bold text-[#263026]">{fieldLabel[comparison.field]}</p><p className="mt-1 text-[11px] leading-4 text-[#8a948a]">{comparison.reason}</p></div>
+                  <div><p className="text-sm font-bold text-[#263026]">{fieldLabel[comparison.field]}</p><p className="mt-1 text-[11px] leading-4 text-[#8a948a]">{comparison.reason}{comparison.field === "phone" && comparison.site_value ? " Website number from the saved page; it may vary by visit." : ""}</p></div>
                   <div><span className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-[#98a098] sm:hidden">Website</span><span className="flex items-start gap-2 text-sm leading-5 text-[#566156]"><Globe2 className="mt-0.5 hidden shrink-0 text-[#a1aaa1] lg:block" size={14} />{comparison.site_value ?? "Not found"}</span></div>
                   <div><span className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-[#98a098] sm:hidden">Public GBP</span><span className="flex items-start gap-2 text-sm leading-5 text-[#566156]"><MapPinned className="mt-0.5 hidden shrink-0 text-[#a1aaa1] lg:block" size={14} />{comparison.gbp_value ?? "Not found"}</span></div>
                   <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${meta.className}`}><Icon size={13} />{meta.label}</span>

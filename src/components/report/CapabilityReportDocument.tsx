@@ -59,7 +59,7 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
     </section>}
     {document.contactChecks?.length ? <section aria-label="Business details check" className="space-y-3">
       <h2 className="text-xl font-semibold">Business details check</h2>
-      <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{check.field==="address" && check.status==="not_checked" && document.narrativeDetails?.industry?.mode_hint==="service_area" && check.not_checked_reason==="operating_model_unresolved" ? "Address not assessed. A public street address is not expected for service-area businesses." : contactCheckLabel(check)}</li>)}</ul>
+      <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{check.field==="address" && check.status==="not_checked" && document.narrativeDetails?.industry?.mode_hint==="service_area" && check.not_checked_reason==="operating_model_unresolved" ? "Address not assessed. A public street address is not expected for service-area businesses." : contactCheckLabel(check)}{document.narrativeDetails?.industry && check.field==="phone" && check.status==="confirmed" && check.result==="mismatch" ? ". One may be a tracking number. Verify that both reach the business." : null}</li>)}</ul>
     </section> : null}
     <section aria-label="Findings" className="space-y-5">{document.findings.map((finding) => { const labels=findingLabels(finding), copy=technicalDetails?finding:readerFinding(finding); return <div key={finding.id} className="rounded-xl bg-[#f3f7f2] p-5">
       <h2 className="break-all font-semibold">{target(finding.target)}</h2>

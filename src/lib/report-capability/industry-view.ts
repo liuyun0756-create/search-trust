@@ -1,5 +1,6 @@
 import type {CapabilityReport} from './generated/types';
 
+import { phoneReview } from './phone-review';
 import { hoursDifference } from './industry-hours';
 
 type Card={family:string;issue:{title:string;problem:string;importance:string;remedy:string};nextStep:string};
@@ -13,12 +14,16 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
  function add(impact:number,family:string,title:string,problem:string,importance:string,remedy:string){
    ranked.push({impact,card:{family,issue:{title,problem,importance,remedy},nextStep:remedy}});
  }
+ const phone = phoneReview(report);
+ if(phone)add(96,'phone_review','Check where both phone numbers ring',phone,
+   'One may be a tracking number, but a misdirected call could cost you a booking.',
+   'Call both numbers and confirm they reach your business before changing either listing.');
  const hours = hoursDifference(report);
  if(hours)add(97,'align_public_gbp','Your opening hours disagree',hours,
    'Customers may call when no one is available or skip a call you could take.',
    'Match your regular hours on Google and your website. List emergency service separately.');
  for(const card of entries){
-   if(hours && card.family==='align_public_gbp')continue;
+   if((hours || phone) && card.family==='align_public_gbp')continue;
    const family=card.family;
    if(family==='review_market'){
     const own=n.customer_profile.review_count;
