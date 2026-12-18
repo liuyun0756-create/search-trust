@@ -35,8 +35,25 @@ export function reviewGapFact(narrative: CustomerNarrative) {
   return `you had ${number.format(observed.value)} reviews, compared with ${comparison}`;
 }
 
+function topMaps(n: CustomerNarrative) {
+  return n.search_rows.filter(r => r.maps.status === "observed" && r.maps.position && r.maps.position <= 3)
+    .sort((a,b) => Number(a.maps.position)-Number(b.maps.position));
+}
+
+export function reviewLeader(n: CustomerNarrative) {
+  return !!n.industry && !!n.customer_profile.review_count && n.review_lead_over != null
+    && n.customer_profile.review_count.value > n.review_lead_over && topMaps(n).length > 0;
+}
+
 function strengths(report: CapabilityReport, narrative: CustomerNarrative) {
   const values: string[] = [];
+  if (narrative.industry) {
+    const top = topMaps(narrative);
+    if (top.length) {
+      const best = top[0];
+      values.push(`Google Maps showed you at #${best.maps.position} for ${quote(best.query)} and in the top three for ${top.length} of ${narrative.search_rows.length} sampled searches.`);
+    }
+  }
   const responses=narrative.industry?.replies[0]?.split("/").map(Number);
   if(responses && responses[0]===responses[1] && responses[1]>=5)
     values.push("All "+responses[1]+" reviews in the sample had a visible owner reply.");
@@ -59,7 +76,7 @@ function strengths(report: CapabilityReport, narrative: CustomerNarrative) {
       ? `We found ${percentage ? `a ${percentage}` : "a"} discount offer in the pages checked.`
       : `We found ${discount.count} discount offers in the pages checked${percentage ? `, including a ${percentage} offer` : ""}.`);
   }
-  if (local[0] ?? maps[0]) values.push(local[0] ?? maps[0]);
+  if (!(narrative.industry && topMaps(narrative).length) && (local[0] ?? maps[0])) values.push(local[0] ?? maps[0]);
   const credentials = report.landing_page_comparison?.rows[0]?.metrics.credentials;
   if (credentials?.status === "observed") values.push("Your sampled pages include a credential claim.");
   if (narrative.same_day_service) values.push("Your sampled pages mention same-day service.");
@@ -84,6 +101,9 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   const mapWins=narrative.industry?absent.filter(r=>r.maps.status==="observed"&&r.maps.position===1):[];
   const first = mapWins.length>=2?"You were #1 on Google Maps for "+list.format(mapWins.map(r=>quote(r.query))):positionFact(narrative.search_rows);
   const positive = strengths(report, narrative);
+  if (narrative.industry && !positive.length && narrative.customer_profile.rating) {
+    positive.push(`Your Google profile shows a ${narrative.customer_profile.rating.value.toFixed(1)}-star rating.`);
+  }
   const organicGap = absent.length ? `your website was not seen on the sampled first page for ${list.format(absent.map(row => quote(row.query)))}` : "";
   const reviewGap = reviewGapFact(narrative);
   const localGap = edge.length ? `you were outside the top three local results for ${list.format(edge.map(row => quote(row.query)))}` : "";
@@ -93,7 +113,10 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   const advantage = count && narrative.review_lead_over !== null
     ? `your ${number.format(count.value)} reviews led the comparable sample` : "";
   const second = gap || advantage;
-  const lead = first && second
+  const best = topMaps(narrative)[0];
+  const lead = reviewLeader(narrative) && count
+    ? `You lead the comparison in Google reviews: ${number.format(count.value)} versus ${number.format(Number(narrative.review_lead_over))} for the closest competitor. You reached #${best.maps.position} on Google Maps for ${quote(best.query)}.`
+    : first && second
     ? (mapWins.length===absent.length && mapWins.length===2?first+", yet your site did not appear on the first page of organic results for either search.":`${first}, and ${second}.`) : first ? `${first}.`
       : second ? `${second[0].toUpperCase()}${second.slice(1)}.` : positive[0];
 

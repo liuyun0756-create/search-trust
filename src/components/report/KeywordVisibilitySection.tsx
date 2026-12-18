@@ -1,6 +1,6 @@
 import {clientKeywordVisibility,type KeywordVisibilityView} from '@/lib/report-capability/keyword-visibility';
 
-export function KeywordVisibilitySection({value,technicalDetails=false}:{value:KeywordVisibilityView;technicalDetails?:boolean}){
+export function KeywordVisibilitySection({value,industry=false,technicalDetails=false}:{industry?:boolean;value:KeywordVisibilityView;technicalDetails?:boolean}){
  const client=clientKeywordVisibility(value);
  return <section aria-label="Target keyword visibility" className="space-y-4">
   <h2 className="text-xl font-semibold">Target keyword visibility</h2>
@@ -15,7 +15,7 @@ export function KeywordVisibilitySection({value,technicalDetails=false}:{value:K
    <tbody>{client.rows.map(row=><tr key={row.query} className="border-t border-[#dce6d9]"><th scope="row" className="p-3 font-medium">{row.query}</th><td className="p-3">{row.localPack.text}{technicalDetails && row.localPack.limitation && <p>{row.localPack.limitation}</p>}</td><td className="p-3">{row.organic.text}{technicalDetails && row.organic.limitation && <p>{row.organic.limitation}</p>}</td></tr>)}</tbody>
   </table></div>
   {technicalDetails?<aside aria-label="Advisor search details" className="space-y-3 rounded-xl bg-[#f3f7f2] p-4">
-   <h3 className="font-semibold">Google Maps reference · advisor only</h3>
+   <h3 className="font-semibold">{industry ? "Google Maps · sampled positions" : "Google Maps reference · advisor only"}</h3>
    <ul>{value.rows.map(row=><li key={row.query}>{row.query}: {row.maps?.text??'Not checked in this sample.'}</li>)}</ul>
    {value.technical?<details><summary>Inspect keyword sampling conditions</summary><pre className="mt-3 whitespace-pre-wrap break-all text-xs">{JSON.stringify(value.technical,null,2)}</pre></details>:null}
   </aside>:null}

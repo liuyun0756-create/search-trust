@@ -1,7 +1,7 @@
 import {industryIssues,industryRows} from "./industry-view";
 import type { CapabilityReport, DeliveryRevision } from "./generated/types";
 import { gbpComparisonView, GBP_LABELS } from "./gbp-comparison";
-import { narrativeCopy, reviewGapFact } from "./customer-narrative";
+import { narrativeCopy, reviewGapFact, reviewLeader } from "./customer-narrative";
 import { readerTarget } from "./reader-copy";
 
 const issueCopy = {
@@ -142,7 +142,7 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
   });
   return {
     ...(narrative ? narrativeCopy(report, narrative) : {}),
-    title: readerTarget(report.title),
+    title: readerTarget(report.title) + (narrative && reviewLeader(narrative) ? " · You lead the comparison in Google reviews" : ""),
     issues: issueEntries.map(entry => entry.issue),
     comparison: businesses.length ? {
       businesses: businesses.map(row => row.name),

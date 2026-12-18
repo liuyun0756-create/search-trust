@@ -26,7 +26,7 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
     {document.possibleReasons ? <PossibleReasonsSection value={document.possibleReasons} technicalDetails={technicalDetails}/> : null}
     {document.landingPageComparison ? <LandingPageComparisonSection value={document.landingPageComparison} technicalDetails={technicalDetails}/> : null}
     {document.gbpComparison ? <GbpComparisonSection value={document.gbpComparison} technicalDetails={technicalDetails}/> : null}
-    {document.keywordVisibility ? <KeywordVisibilitySection value={document.keywordVisibility} technicalDetails={technicalDetails}/> : null}
+    {document.keywordVisibility ? <KeywordVisibilitySection industry={!!document.narrativeDetails?.industry} value={document.keywordVisibility} technicalDetails={technicalDetails}/> : null}
     {technicalDetails && document.narrativeDetails && <section aria-label="Sampling diagnostics" className="space-y-3">
       <h2 className="text-xl font-semibold">Sampling diagnostics</h2>
       <details className="text-sm">
@@ -59,7 +59,7 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
     </section>}
     {document.contactChecks?.length ? <section aria-label="Business details check" className="space-y-3">
       <h2 className="text-xl font-semibold">Business details check</h2>
-      <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{check.field==="address" && check.status==="not_checked" && document.narrativeDetails?.industry?.mode_hint==="service_area" && check.not_checked_reason==="operating_location_unresolved" ? "Address not assessed. A public street address is not expected for service-area businesses." : contactCheckLabel(check)}</li>)}</ul>
+      <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{check.field==="address" && check.status==="not_checked" && document.narrativeDetails?.industry?.mode_hint==="service_area" && check.not_checked_reason==="operating_model_unresolved" ? "Address not assessed. A public street address is not expected for service-area businesses." : contactCheckLabel(check)}</li>)}</ul>
     </section> : null}
     <section aria-label="Findings" className="space-y-5">{document.findings.map((finding) => { const labels=findingLabels(finding), copy=technicalDetails?finding:readerFinding(finding); return <div key={finding.id} className="rounded-xl bg-[#f3f7f2] p-5">
       <h2 className="break-all font-semibold">{target(finding.target)}</h2>

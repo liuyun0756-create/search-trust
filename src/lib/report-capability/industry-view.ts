@@ -1,5 +1,7 @@
 import type {CapabilityReport} from './generated/types';
 
+import { hoursDifference } from './industry-hours';
+
 type Card={family:string;issue:{title:string;problem:string;importance:string;remedy:string};nextStep:string};
 
 export function industryIssues(report:CapabilityReport,entries:Card[]){
@@ -11,7 +13,12 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
  function add(impact:number,family:string,title:string,problem:string,importance:string,remedy:string){
    ranked.push({impact,card:{family,issue:{title,problem,importance,remedy},nextStep:remedy}});
  }
+ const hours = hoursDifference(report);
+ if(hours)add(97,'align_public_gbp','Your opening hours disagree',hours,
+   'Customers may call when no one is available or skip a call you could take.',
+   'Match your regular hours on Google and your website. List emergency service separately.');
  for(const card of entries){
+   if(hours && card.family==='align_public_gbp')continue;
    const family=card.family;
    if(family==='review_market'){
     const own=n.customer_profile.review_count;
@@ -40,7 +47,12 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
    }
  }
  const absent=n.search_rows.filter(r=>r.organic.status==='not_detected');
- const first=absent.find(r=>/near me/i.test(r.query)&&r.page_one_peers.length)||absent.find(r=>r.page_one_peers.length)||absent[0];
+ const missed=absent.find(r=>r.maps.status==='not_detected' && r.local_pack.status==='not_detected');
+ if(missed)add(72,'service_gap','Check coverage for “'+missed.query+'”',
+  'You were not seen in Google Maps, local results or the first organic page for “'+missed.query+'” in this sample.',
+  'Customers searching for this specific service may see only other providers.',
+  'If you offer this service, make the service name and booking options easy to find on your site and Google profile.');
+ const first=absent.find(r=>r!==missed&&/near me/i.test(r.query)&&r.page_one_peers.length)||absent.find(r=>r!==missed&&r.page_one_peers.length)||absent.find(r=>r!==missed);
  if(first){
    const others=first.page_one_peers.slice(0,3);
    add(90,'organic_gap','Customers searching for “'+first.query+'” may miss you',
@@ -71,10 +83,15 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
     'A customer looking for immediate help may call the first listing before checking the next one.',
     'Check that your Google profile lists the services available to callers in this area.');
  }
+ // A competitor category alone says nothing about the services the client offers.
+ const own = peers[0]?.metrics.categories;
+ const offered = new Set(own?.status === 'observed' && Array.isArray(own.value)
+   ? own.value.flatMap(s=>String(s).toLowerCase().match(/[a-z]{3,}/g)??[])
+     .filter(s=>!['service','services','repair','contractor','supplier','company','installation','general'].includes(s)) : []);
  const gaps=new Map<string,string[]>();
  profile.extra_categories.forEach((cats,i)=>{
    if(!i||!peers[i])return;
-   for(const cat of cats)gaps.set(cat,[...(gaps.get(cat)??[]),peers[i].name]);
+   for(const cat of cats)if(cat.toLowerCase().split(/\s+/).some(t=>offered.has(t)))gaps.set(cat,[...(gaps.get(cat)??[]),peers[i].name]);
  });
  const gap=[...gaps].sort((a,b)=>b[1].length-a[1].length).find(([,names])=>names.length>=2);
  if(gap)add(55,'category_gap','Check the category “'+gap[0]+'”',

@@ -1,4 +1,4 @@
-import { modeLabels } from "@/lib/identity-review/view";
+import { identityStatusRows, modeLabels } from "@/lib/identity-review/view";
 import type { BusinessIdentityV2, ContactCheck, IdentityInheritance } from "@/lib/report-capability/generated/types";
 
 function branchEvidence(identity: BusinessIdentityV2) {
@@ -13,22 +13,15 @@ function branchEvidence(identity: BusinessIdentityV2) {
   return ref ? `Saved branch ID ${ref}` : "No branch ID saved";
 }
 
-export function IdentityStatus({ identity, checks = [], inheritance }: {
+export function IdentityStatus({ identity, checks = [], inheritance, serviceDefault }: {
+  serviceDefault?: boolean;
   identity?: BusinessIdentityV2;
   checks?: ContactCheck[];
   inheritance?: IdentityInheritance;
 }) {
   const mode = identity?.operating_model;
   const branch = identity?.selected_branch_ref;
-  const manuallyConfirmed = Boolean(mode?.confirmation_ref);
-  const manualBranch = inheritance?.branch === "retained"
-    || Boolean(branch && mode?.confirmation_ref?.selected_branch_ref === branch);
-  const visit = identity?.operating_location;
-  const notApplicable = mode?.value === "service_area" || mode?.value === "meeting_point";
-  const confirmedVisit = Boolean(
-    branch && visit?.state === "seo_confirmed" && visit.role === "customer_facing"
-    && visit.confirmation_ref?.selected_branch_ref === branch,
-  );
+  const rows = identityStatusRows(identity, inheritance, serviceDefault);
   const matchedOn: readonly string[] = identity?.identity_match.matched_on ?? [];
   const phone = checks.find(check => check.field === "phone" && check.status === "confirmed");
   const phoneEvidence = matchedOn.includes("phone") || phone?.result === "match" ? "Recorded match"
@@ -37,8 +30,7 @@ export function IdentityStatus({ identity, checks = [], inheritance }: {
   return <dl className="mt-4 grid gap-3 sm:grid-cols-3" data-testid="current-address">
     <div className="rounded-lg bg-white p-3">
       <dt className="text-sm font-medium">GBP branch match</dt>
-      <dd className="mt-1 font-semibold">{inheritance?.branch === "needs_confirmation" ? "Needs confirmation" : manualBranch ? "Manually confirmed"
-        : identity?.identity_match.state === "matched" ? "Machine matched" : "No saved match"}</dd>
+      <dd className="mt-1 font-semibold">{rows[0].value}</dd>
       {identity ? <dd className="mt-2 space-y-1 text-sm break-words">
         <p>{branchEvidence(identity)}</p>
         <p>Website domain · {identity.normalized_domain} · {matchedOn.includes("domain") ? "Recorded match" : "Match detail not saved"}</p>
@@ -47,13 +39,12 @@ export function IdentityStatus({ identity, checks = [], inheritance }: {
     </div>
     <div className="rounded-lg bg-white p-3">
       <dt className="text-sm font-medium">Operating model</dt>
-      <dd className="mt-1 font-semibold">{manuallyConfirmed ? "Manually confirmed"
-        : mode?.state === "resolved" ? "Machine identified · awaiting confirmation" : "Unknown"}</dd>
+      <dd className="mt-1 font-semibold">{rows[1].value}</dd>
       {mode?.value ? <dd className="mt-2 text-sm">{modeLabels[mode.value]}</dd> : null}
     </div>
     <div className="rounded-lg bg-white p-3">
       <dt className="text-sm font-medium">Customer visits at this address</dt>
-      <dd className="mt-1 font-semibold">{confirmedVisit ? "Confirmed" : notApplicable ? "Not applicable" : "Unconfirmed"}</dd>
+      <dd className="mt-1 font-semibold">{rows[2].value}</dd>
     </div>
   </dl>;
 }
