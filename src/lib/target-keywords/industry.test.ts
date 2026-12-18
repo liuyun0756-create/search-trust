@@ -11,6 +11,26 @@ it("requires explicit account membership, not a substring or a client flag",()=>
   expect(industryAccount("on")).toBe(false);
  }finally{vi.unstubAllEnvs()}
 });
+it("allows all authenticated accounts only with the standalone all setting", () => {
+  try {
+    vi.stubEnv("V26_ACCOUNT_IDS", " all ");
+    expect(industryAccount("one")).toBe(true);
+    expect(industryAccount("two")).toBe(true);
+    expect(industryAccount("")).toBe(false);
+    expect(industryAccount("  ")).toBe(false);
+    for (const value of ["ALL", "*", "all,", "all,one", "one,all", "one"]) {
+      vi.stubEnv("V26_ACCOUNT_IDS", value);
+      expect(industryAccount("two")).toBe(false);
+    }
+    vi.stubEnv("V26_ACCOUNT_IDS", "one");
+    expect(industryAccount("one")).toBe(true);
+    vi.stubEnv("V26_ACCOUNT_IDS", undefined);
+    expect(industryAccount("one")).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("suggests two lines, six service terms and one near me; existing lists keep their cap",()=>{
  const terms=industryPlan(scope,["Furnace repair","duct cleaning","HVAC contractor","plumbing repair"]).map(k=>k.query);
  expect(terms).toHaveLength(9);
