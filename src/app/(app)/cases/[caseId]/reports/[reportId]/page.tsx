@@ -111,7 +111,7 @@ export default async function ReportV22Page({
         <SavedIdentityCard rows={capability.identityStatus}/>
       </div> : null}
       {query.view !== "client" && capability.identityReviewAvailable
-        ? <IdentityConfirmation caseId={caseId} reportId={reportId} inheritance={capability.identityInheritance} allowUnconfirmedMode={capability.allowUnconfirmedMode} /> : null}
+        ? <IdentityConfirmation serviceDefault={capability.serviceDefault} caseId={caseId} reportId={reportId} inheritance={capability.identityInheritance} allowUnconfirmedMode={capability.allowUnconfirmedMode} /> : null}
       <CapabilityReportDocument document={capability.document} technicalDetails={!capability.approvedRevision} />
       <CapabilityDeliveryActions whiteLabel={!!capability.presentation} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>
       {capability.inline ? <Link className="block mx-auto max-w-4xl underline" href={`${base}?view=client`}>Edit client preview</Link> : <CapabilityOwnerEditor key={reportId} initial={capability.editable} orderConstraints={capability.orderConstraints} candidateReport={capability.candidateReport} />}

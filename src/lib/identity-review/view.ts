@@ -5,9 +5,11 @@ export { supportsIdentityReview } from "../report-capability/identity-versions";
 
 export type IdentityStatusRow = {label: string; value: string; detail?: string};
 
-export function identityStatusRows(identity?: BusinessIdentityV2, inheritance?: IdentityInheritance): IdentityStatusRow[] {
+export function identityStatusRows(identity?: BusinessIdentityV2, inheritance?: IdentityInheritance, serviceDefault = false): IdentityStatusRow[] {
   const mode = identity?.operating_model;
   const branch = identity?.selected_branch_ref;
+  const useDefault = serviceDefault && !mode?.value && !mode?.confirmation_ref && !mode?.conflicts.length
+    && (!mode?.suggested_value || mode.suggested_value === "service_area") && identity?.operating_location?.role !== "customer_facing";
   const manualBranch = branch && (inheritance?.branch === "retained"
     || mode?.confirmation_ref?.selected_branch_ref === branch);
   const location = identity?.operating_location;
@@ -17,10 +19,10 @@ export function identityStatusRows(identity?: BusinessIdentityV2, inheritance?: 
     { label: "GBP branch match", value: identity && inheritance?.branch === "needs_confirmation" ? "Needs confirmation"
       : manualBranch ? "Manually confirmed" : identity?.identity_match.state === "matched" ? "Machine matched" : "No saved match" },
     { label: "Operating model", value: mode?.confirmation_ref ? "Manually confirmed"
-      : mode?.state === "resolved" ? "Machine identified · awaiting confirmation" : "Unknown",
+      : mode?.state === "resolved" ? "Machine identified · awaiting confirmation" : useDefault ? "Service area · industry default" : "Unknown",
       detail: mode?.value ? modeLabels[mode.value] : undefined },
     { label: "Customer visits at this address", value: confirmedVisit ? "Confirmed"
-      : mode?.value === "service_area" || mode?.value === "meeting_point" ? "Not applicable" : "Unconfirmed" },
+      : useDefault || mode?.value === "service_area" || mode?.value === "meeting_point" ? "Not applicable" : "Unconfirmed" },
   ];
 }
 export type Selection={operating_model:Mode|null;branch_ref:string;reason:string;customers_can_visit?:boolean};

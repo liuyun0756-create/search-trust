@@ -22,13 +22,14 @@ export async function loadCapabilityOwnerDocument(
   const compactCustomer = clientView && isCustomerReport(report.schema_version);
   const editable = revision ? editableVisibility(report,{ ...revision.content, expected_revision: revision.revision }) : initialCapabilityRevision(report);
   const inline = supportsPresentation(report.schema_version) && !!report.customer_narrative;
+  const serviceDefault = report.customer_narrative?.industry?.mode_hint === "service_area";
   return {
-    inline, sources: inline && clientView ? presentationSources(report, editable) : undefined,
+    serviceDefault, inline, sources: inline && clientView ? presentationSources(report, editable) : undefined,
     presentation: revision?.presentation,
     compactCustomer,
     document: projectCapabilityReport(report, approved?.content, !!approved || compactCustomer),
     identityStatus: report.report_type === "prospect" && !clientView
-      ? identityStatusRows(identity, report.input_manifest.identity_inheritance ?? undefined) : undefined,
+      ? identityStatusRows(identity, report.input_manifest.identity_inheritance ?? undefined, serviceDefault) : undefined,
     observationWarnings: compactCustomer ? [] : observationWarnings(report),
     version: report.version,
     identityReviewAvailable: supportsIdentityReview(report.report_type, report.input_manifest.ruleset_version, report.schema_version),

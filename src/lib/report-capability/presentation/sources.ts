@@ -105,7 +105,7 @@ export function presentationSources(
         ? !target.evidence_refs.length
         : family === "review_market" && n.review_gap.length >= 2
           ? !n.customer_profile.review_count?.evidence_ref
-          : ["local_edge","organic_gap","category_gap"].includes(family) ? false : !action,
+          : ["local_edge","organic_gap","category_gap","service_gap"].includes(family) ? false : !action,
       text: [
         fix(issue.title),
         fix(issue.problem),

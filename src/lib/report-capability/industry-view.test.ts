@@ -5,6 +5,9 @@ import {industryIssues,industryRows} from './industry-view';
 import {presentationSources} from './presentation/sources';
 import {initialCapabilityRevision} from './revision';
 import {blank,original,publish} from './presentation/model';
+import {identityStatusRows} from '../identity-review/view';
+import {customerOverview} from './customer-overview';
+import {hoursDifference} from './industry-hours';
 
 it('keeps organic peers off the local panel; maps alone cannot trigger a Local Pack gap',()=>{
  const check=validateCapabilityReport(fixture.report);
@@ -38,4 +41,62 @@ it('names a website-less Maps winner without placing it in the comparison table'
  n.industry!.map_observations=[{query:row.query,cid:'123',position:1,customer:2,display_name:'Example Plumbing',evidence_ref:'example'}];
  expect( industryIssues(r,[]).find(c=>c.family==='local_edge')?.issue.problem).toContain('Example Plumbing was #1 and you were #2 on Google Maps');
  expect(JSON.stringify(industryRows(r))).not.toContain('Example Plumbing');
+});
+
+
+function sample() {
+ const result=validateCapabilityReport(fixture.report);
+ if(!result.ok) throw Error('Invalid fixture');
+ return structuredClone(result.report);
+}
+
+it('labels the default rather than inventing manual confirmation',()=>{
+ expect(identityStatusRows(undefined,undefined,true).map(s=>s.value))
+  .toEqual(['No saved match','Service area · industry default','Not applicable']);
+ expect(identityStatusRows().map(s=>s.value))
+  .toEqual(['No saved match','Unknown','Unconfirmed']);
+});
+
+it('names a review lead only when backed by a top three Maps result and a comparison',()=>{
+ const r=sample(), n=r.customer_narrative!, row=n.search_rows[0];
+ n.search_rows=[row];
+ row.maps.status='observed';row.maps.position=2;
+ n.customer_profile.review_count!.value=470;n.review_lead_over=373;
+ const view=customerOverview(r,[]);
+ expect(view.title).toContain('You lead the comparison in Google reviews');
+ expect(JSON.stringify(view)).toContain('470 versus 373');
+ expect(JSON.stringify(view)).toContain('#2 on Google Maps');
+ row.maps.position=4;
+ expect(customerOverview(r,[]).title).not.toContain('You lead');
+ row.maps.position=2;n.review_lead_over=null;
+ expect(customerOverview(r,[]).title).not.toContain('You lead');
+});
+
+it('uses complete schedules from the same hours check; refuses missing evidence',()=>{
+ const r=sample(), days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+ r.contact_checks=[{...r.contact_checks![0]!,field:'opening_hours',status:'confirmed',result:'mismatch',
+  not_checked_reason:null,evidence_ids:['web','google']}];
+ r.evidence=[
+  {...r.evidence[0],id:'web',source_kind:'site',value:JSON.stringify({'@type':'OpeningHoursSpecification',dayOfWeek:days,opens:'00:00',closes:'23:59'})},
+  {...r.evidence[0],id:'google',source_kind:'public_gbp',value:days.map((d,i)=>d+': '+(i<5?'7 AM–7 PM':'Closed')).join('\n')},
+ ];
+ expect(industryIssues(r,[])[0].issue.problem).toBe('Your website lists 24/7, but your Google profile shows 7 AM–7 PM on weekdays and closed on weekends.');
+ r.contact_checks![0]!.evidence_ids=['web'];
+ expect(hoursDifference(r)).toBeNull();
+});
+
+it('uses a checked service gap, not unrelated competitor categories or unknown positions',()=>{
+ const r=sample(),n=r.customer_narrative!,row=n.search_rows[0];
+ n.industry!.extra_categories=[[],['Air conditioning contractor'],['Air conditioning contractor'],[]];
+ const own=r.gbp_comparison!.rows[0].metrics.categories;
+ own.status='observed';own.value=['Plumber'];
+ n.search_rows=[row];
+ for(const channel of [row.maps,row.local_pack,row.organic]){
+  channel.position=null;channel.status='not_detected';
+ }
+ const families=()=>industryIssues(r,[]).map(i=>i.family);
+ expect(families()).not.toContain('category_gap');
+ expect(families()).toContain('service_gap');
+ row.maps.status='not_checked';
+ expect(families()).not.toContain('service_gap');
 });
