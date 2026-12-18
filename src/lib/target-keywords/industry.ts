@@ -1,6 +1,13 @@
 import catalog from './edition1.json';
 import type {KeywordScope, KeywordSuggestion} from './contracts';
 
+export function supportsIndustry(scope: KeywordScope): boolean {
+ const config = catalog.plumbing_hvac;
+ const service = scope.primary_service.replace(/[-_/]+/g, " ");
+ return config.countries.includes(scope.target_market.country_code) &&
+   config.lines.some(line => line.signals.some(term => new RegExp("\\b" + term + "\\b", "i").test(service)));
+}
+
 export function industryPlan(scope: KeywordScope, evidence: string[]): KeywordSuggestion[] {
  const city = scope.target_market.city?.trim();
  const config = catalog.plumbing_hvac;

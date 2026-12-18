@@ -1,5 +1,5 @@
 import {expect, it,vi} from "vitest";
-import {industryPlan} from "./industry";
+import {industryPlan,supportsIndustry} from "./industry";
 import {industryAccount} from "./config";
 import {checkedKeywordQueries} from "./contracts";
 
@@ -28,4 +28,10 @@ it("does not invent a second line or apply the playbook outside supported market
  expect(industryPlan(ca,["chauffage"])[0].query).toBe("Plumber Montréal");
  expect(industryPlan({...scope,primary_service:"Tours"},[])).toEqual([]);
  expect(industryPlan({...scope,target_market:{...scope.target_market,country_code:"GB"}},[])).toEqual([]);
+});
+
+it("routes a non-trade service through the existing 3–5 keyword flow even for pilot users",()=>{
+ expect(supportsIndustry(scope)).toBe(true);
+ expect(supportsIndustry({...scope,primary_service:"Garage door supplier"})).toBe(false);
+ expect(supportsIndustry({...scope,primary_service:"Heating-and-cooling HVAC"})).toBe(true);
 });

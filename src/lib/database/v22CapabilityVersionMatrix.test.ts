@@ -112,6 +112,16 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
     Object.assign(m,sealed(m));
     bindReport(report,m);
   });
+  if (version.report_version === "2.2.20") {
+    // A duplicate Case can carry a different spelling for exactly the same region.
+    // SQL must still reject an unaligned draft; the UI resolves it before payment.
+    await db.exec("savepoint unaligned_case");
+    await db.query("update public.client_cases set target_market=target_market || $1::jsonb where id=$2",
+      [JSON.stringify({region:"Different spelling"}),caseId]);
+    await expectRejected(db,()=>rpc(db,"freeze_v22_acquisition_preparation",frozenInput),
+      "CAPABILITY_IDENTITY_BINDING_INVALID");
+    await db.exec("rollback to savepoint unaligned_case; release savepoint unaligned_case");
+  }
   const frozen = await rpc(db,"freeze_v22_acquisition_preparation",frozenInput);
   expect(frozen).toMatchObject({manifest_id:m.id,input_checksum:m.input_checksum});
   expect(await rpc(db,"hydrate_v22_capability_generation_input",{p_manifest:m,p_recipe:data.recipe})).toEqual(q);

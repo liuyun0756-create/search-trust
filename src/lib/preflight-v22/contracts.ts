@@ -22,6 +22,7 @@ export interface IdentityFieldComparison {
 }
 
 export interface BusinessIdentityCandidate {
+  gbp_website_domain?: string | null;
   business: BusinessIdentity;
   confidence: Confidence;
   match_reasons: string[];

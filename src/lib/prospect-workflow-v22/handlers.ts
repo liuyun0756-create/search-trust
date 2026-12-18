@@ -1,4 +1,5 @@
 import {branchConfirmationHeader} from "../preflight-branch/contracts";
+import {supportsIndustry} from '../target-keywords/industry';
 import {industryAccount} from '../target-keywords/config';
 import {checkedKeywordQueries} from '../target-keywords/contracts';
 import { NextRequest, NextResponse } from "next/server";
@@ -56,7 +57,7 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
         if(keywordsOn&&keywordRevision===null&&await repo.canResumeLegacy?.(user.userId,caseId,workflowId))keywordsOn=false;
       }catch{return error("PROSPECT_WORKFLOW_UNAVAILABLE","The saved workflow could not be checked. Reload before continuing; no credit has been reserved.",503);}
 
-      const industry=keywordsOn&&industryAccount(user.userId);
+      const industry=keywordsOn&&industryAccount(user.userId)&&supportsIndustry(parsed.value);
       if ((!industry&&parsed.value.queries.length>5)||(industry&&parsed.value.supplemental_website_urls?.length))
         return error("INVALID_REQUEST","Check the keyword list and automatic comparison settings. No credit has been reserved.",409);
       if((keywordsOn&&(keywordRevision===null||!/^[1-9][0-9]{0,9}$/.test(keywordRevision)||Number(keywordRevision)>2147483647
@@ -64,10 +65,19 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
         return error("TARGET_KEYWORDS_REQUIRED",industry?"Confirm 3–10 distinct keywords before starting. No credit has been reserved.":"Confirm and save 3–5 target keywords before starting. No credit has been reserved.",409);
       const branchId=request.headers.get(branchConfirmationHeader);
       if (branchId!==null && !isUuid(branchId)) return error("GBP_BRANCH_INVALID", "The saved branch could not be verified.", 400);
+      let reserved;
+      try {
+        reserved = await repo.hasReservation?.(user.userId,caseId,workflowId,discoveryJobId);
+        if (!reserved && keywordsOn && repo.matchesMarket && !await repo.matchesMarket(user.userId,caseId,parsed.value.target_market)) {
+          return error("CASE_MARKET_MISMATCH","Review the saved Case market and confirm the keywords again. No credit was used.",409);
+        }
+      } catch {
+        return error("PROSPECT_WORKFLOW_UNAVAILABLE","Could not verify the saved Case. No credit was used.",503);
+      }
       if (dependencies.checkSearchAllowance) {
         let allowance: Awaited<ReturnType<NonNullable<Dependencies["checkSearchAllowance"]>>>;
         try {
-          allowance = await repo.hasReservation?.(user.userId,caseId,workflowId,discoveryJobId)
+          allowance = reserved
             ? "available" : await dependencies.checkSearchAllowance(industry?{...parsed.value,industry_v26:true}:parsed.value);
         } catch {
           allowance = "unavailable";
