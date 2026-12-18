@@ -25,7 +25,7 @@ test('nine confirmed queries survive automatic selection and reload and reach th
    discovered=request.postDataJSON().queries;
    expect(discovered).toHaveLength(9);expect(discovered).toEqual(confirmed);
   }
-  if(path==='/api/v2/analyze')return route.fulfill({status:409,json:{error:{code:'LOCAL_END_OF_TEST'}}});
+  // Let the shared local router register the actual job ID for subsequent polls.
   return route.fallback();
  });
  await page.goto('/e2e/target-keywords?view=industry');
@@ -43,9 +43,13 @@ test('nine confirmed queries survive automatic selection and reload and reach th
  await expect(locked).toBeVisible();await page.reload();await expect(locked).toBeVisible();
  expect(discovered[3]).toBe('pipe repair Austin');
  for(const word of discovered)await expect(locked.getByText(word,{exact:true})).toBeVisible();
- const submitted=page.waitForRequest(r=>r.url().endsWith('/api/v2/analyze')&&r.method()==='POST');
+ const submitted=page.waitForResponse(r=>r.url().endsWith('/api/v2/analyze')&&r.request().method()==='POST');
  await page.getByRole('button',{name:'Generate Prospect report'}).click();
- const req=await submitted;
+ const response=await submitted;
+ expect(response.status()).toBe(202);
+ const req=response.request();
+ expect(req.headers()['x-searchtrust-job-id']).toBeTruthy();
+ expect((await response.json()).job_id).toBe(req.headers()['x-searchtrust-job-id']);
  expect(req.postDataJSON().queries).toEqual(discovered);
  expect(req.headers()['x-searchtrust-keyword-digest']).toBe(canonicalDigest(discovered));
 });
