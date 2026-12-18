@@ -167,3 +167,40 @@ it("rejects a stale Case market before allowance, debit or discovery", async()=>
  expect(repo.reserve).not.toHaveBeenCalled();
  expect(submit).not.toHaveBeenCalled();
 });
+
+it("routes a second account's nine-keyword plan only in global mode and only for supported trades", async () => {
+  const pilotId = "55555555-5555-4555-8555-555555555555";
+  const reserve = vi.fn();
+  const deps = dependencies({ reserve, ownsDiscovery: vi.fn() });
+  // Stop at the allowance check, before any reservation or provider.
+  const checkSearchAllowance = vi.fn(async () => "insufficient" as const);
+  const handlers = createProspectWorkflowHandlers({
+    ...deps, keywordsEnabled: () => true, checkSearchAllowance,
+  });
+  const post = (primary_service: string) => {
+    const { url, headers } = request();
+    headers.set("x-searchtrust-keyword-planning-revision", "1");
+    return handlers.POST(new NextRequest(url, {
+      method: "POST", headers,
+      body: JSON.stringify({
+        ...requestBody, primary_service,
+        queries: Array.from({ length: 9 }, (_, i) => "repair Austin " + i),
+      }),
+    }), { params: Promise.resolve({ id: caseId }) });
+  };
+  try {
+    vi.stubEnv("V26_ACCOUNT_IDS", pilotId);
+    expect((await post("Plumber")).status).toBe(409);
+    expect(checkSearchAllowance).not.toHaveBeenCalled();
+    vi.stubEnv("V26_ACCOUNT_IDS", "all");
+    expect((await post("Garage door supplier")).status).toBe(409);
+    expect(checkSearchAllowance).not.toHaveBeenCalled();
+    const response = await post("Plumber");
+    expect(checkSearchAllowance).toHaveBeenCalledWith(expect.objectContaining({ industry_v26: true }));
+    expect(await response.json()).toMatchObject({ error: { code: "SERPAPI_QUOTA_INSUFFICIENT" } });
+    expect(reserve).not.toHaveBeenCalled();
+    expect(deps.submitDiscovery).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
