@@ -100,3 +100,31 @@ it('uses a checked service gap, not unrelated competitor categories or unknown p
  row.maps.status='not_checked';
  expect(families()).not.toContain('service_gap');
 });
+
+it('presents a confirmed phone difference as a call routing check, not an identity conflict',()=>{
+ const r=sample();
+ r.contact_checks=[{...r.contact_checks![0]!,field:'phone',status:'confirmed',result:'mismatch',
+  not_checked_reason:null,evidence_ids:['tel','gbp']}];
+ r.evidence=[
+  {...r.evidence[0],id:'tel',source_kind:'site',value:'559-601-0833'},
+  {...r.evidence[0],id:'gbp',source_kind:'public_gbp',value:'(559) 292-4919'},
+ ];
+ const card=industryIssues(r,[]).find(i=>i.family==='phone_review')!.issue;
+ expect(card.problem).toContain('559-601-0833');
+ expect(card.problem).toContain('(559) 292-4919');
+ expect(card.importance).toContain('may be a tracking number');
+ expect(card.remedy).toContain('Call both numbers');
+});
+
+it('keeps the Allbritten observation scoped to the dial links in the saved sample',()=>{
+ const r=sample();
+ r.contact_checks=[{...r.contact_checks![0]!,field:'phone',status:'not_checked',result:'none',
+  not_checked_reason:'site_content_not_checked',evidence_ids:[]}];
+ r.limitations=['Phone check: call links on 43 sampled pages dial +15596010833; Google lists +15592924919. One may be a tracking number. Verify that both reach your business.'];
+ const card=()=>industryIssues(r,[]).find(i=>i.family==='phone_review');
+ expect(card()?.issue.problem).toContain('43 sampled pages');
+ r.limitations[0]+=' Extra arbitrary text.';
+ expect(card()).toBeUndefined();
+ r.limitations=['No applicable observation.'];
+ expect(card()).toBeUndefined();
+});

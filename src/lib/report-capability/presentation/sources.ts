@@ -100,7 +100,7 @@ export function presentationSources(
       id: "issue:" + family,
       kind: "issue",
       technical,
-      ...(n.industry?{service:n.industry.services[family]??"Service pages"}:{}),
+      ...(n.industry?{service:n.industry.services[family === "phone_review" ? "align_public_gbp" : family]??"Service pages"}:{}),
       incomplete: target
         ? !target.evidence_refs.length
         : family === "review_market" && n.review_gap.length >= 2

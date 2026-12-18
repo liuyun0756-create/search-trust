@@ -85,13 +85,14 @@ describe("BusinessMatchStep interactions", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("place ID or cid");
   });
 
-  it("surfaces a source conflict and its reason before the editable scope", () => {
+  it("surfaces a domain conflict and its reason before the editable scope", () => {
     render(
       <BusinessMatchStep
         preflight={{
           ...preflightFixture,
           identity_candidates: preflightFixture.identity_candidates.map((candidate) => ({
             ...candidate,
+            gbp_website_domain: "other-business.example",
             field_comparisons: candidate.field_comparisons.map((comparison, index) => index === 0
               ? { ...comparison, status: "not_matched" as const, reason: "The public names point to different businesses." }
               : comparison),
@@ -160,7 +161,7 @@ describe("missing observations and real identity conflicts", () => {
     expect(screen.getByText("Not verified")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Identity conflict needs review" })).not.toBeInTheDocument();
   });
-  it("does not hide an observed conflict when another field is missing", () => {
+  it("keeps differing names visible without declaring a branch conflict", () => {
     const preflight = structuredClone(preflightFixture);
     preflight.identity_candidates[0].field_comparisons[0] = {
       field: "business_name", site_value: "Business A", gbp_value: "Business B", status: "not_matched", reason: "Different observed names.",
@@ -169,7 +170,57 @@ describe("missing observations and real identity conflicts", () => {
       field: "address", site_value: null, gbp_value: "123 Main St", status: "error", reason: "Address not observed.",
     };
     render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={TRACEABLE_GBP_URL} onConfirm={vi.fn()} onEditSource={vi.fn()} />);
-    expect(screen.getByRole("heading", { name: "Identity conflict needs review" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Check the selected profile" })).toBeVisible();
     expect(screen.getByText("Different observed values")).toBeVisible();
+  });
+});
+
+describe("branch identity and contact quality are separate", () => {
+  function allbritten() {
+    const result = structuredClone(preflightFixture);
+    result.normalized_site_url = "https://allbritten.com/";
+    const [candidate] = result.identity_candidates;
+    candidate.business.site_url = result.normalized_site_url;
+    candidate.business.normalized_domain = candidate.gbp_website_domain = "allbritten.com";
+    candidate.business.public_gbp_url = "https://www.google.com/maps?cid=14712879357149848435";
+    candidate.business.business_name = "Allbritten Heating, Air Conditioning, Plumbing, and Electrical";
+    candidate.field_comparisons = [
+      { field: "business_name", site_value: "Fresno Plumbers, Electricians & HVAC Technicians | Allbritten",
+        gbp_value: candidate.business.business_name, status: "partial_match", reason: "Shared brand." },
+      { field: "phone", site_value: "5596010833", gbp_value: "(559) 292-4919",
+        status: "not_matched", reason: "One may be a call tracking number." },
+      { field: "address", site_value: null, gbp_value: "Fresno", status: "not_matched", reason: "Not observed." },
+      { field: "service_area", site_value: null, gbp_value: null, status: "error", reason: "Unknown." },
+    ];
+    return result;
+  }
+  it.each(["cid=14712879357149848435","query_place_id=ChIJAllbritten"])("uses %s and domain, not the contact count", async id => {
+    const preflight = allbritten();
+    preflight.identity_candidates[0].business.public_gbp_url = "https://www.google.com/maps?" + id;
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={null} onConfirm={onConfirm} onEditSource={vi.fn()} />);
+    expect(screen.getByRole("heading", {name:"Business profile matched"})).toBeVisible();
+    expect(screen.getByText(/\+ domain/)).toBeVisible();
+    expect(screen.getByText("Partial match")).toBeVisible();
+    expect(screen.getByText(/tracking number/)).toBeVisible();
+    expect(screen.queryByText("0/4")).toBeNull();
+    await user.clear(screen.getByLabelText("Public GBP"));
+    await user.type(screen.getByLabelText("Public GBP"), "https://www.google.com/maps?" + id.slice(0,-1) + "6");
+    expect(screen.getByRole("heading", {name:"Identity conflict needs review"})).toBeVisible();
+    await user.click(screen.getByRole("button", {name:/Continue with this scope/}));
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+  it("does not override a different submitted CID with a shared-domain result", () => {
+    render(<BusinessMatchStep preflight={allbritten()} submittedGbpUrl="https://www.google.com/maps?cid=11343939520300664434" onConfirm={vi.fn()} onEditSource={vi.fn()} />);
+    expect(screen.getByRole("heading", {name:"Identity conflict needs review"})).toBeVisible();
+    expect(screen.queryByText("high")).toBeNull();
+  });
+  it("does not auto-confirm one of several listings sharing a domain", () => {
+    const preflight=allbritten();
+    preflight.identity_candidates[0].requires_confirmation = true;
+    render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={null} onConfirm={vi.fn()} onEditSource={vi.fn()} />);
+    expect(screen.queryByText("Business profile matched")).toBeNull();
+    expect(screen.getByText("Unverified")).toBeVisible();
   });
 });
