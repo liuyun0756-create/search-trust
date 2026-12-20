@@ -37,6 +37,7 @@ import { GoalWebsiteStep } from "./goal-website-step";
 import { NewCaseStepper } from "./new-case-stepper";
 import { PreflightStatus } from "./preflight-status";
 import {branchConfirmationHeader} from "@/lib/preflight-branch/contracts";
+import {automaticOption} from "@/lib/preflight-branch/automatic";
 import {PreflightBranchConfirmation} from "./PreflightBranchConfirmation";
 import { ProspectStartStep } from "./prospect-start-step";
 import {TargetKeywordSetup} from './TargetKeywordSetup';
@@ -80,6 +81,9 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
   const [draftProblem, setDraftProblem] = useState<string | null>(null);
   const [workflowClosed, setWorkflowClosed] = useState(false);
   const persistenceBlocked = useRef(false);
+  const updateBranch=useCallback((branch_confirmation:NewCaseDraft["branch_confirmation"])=>{
+    setDraft(current=>current.prospect_workflow_id ? current : {...current,branch_confirmation});
+  },[]);
   const [branchSaving, setBranchSaving] = useState(false);
   const [discoverySubmitting, setDiscoverySubmitting] = useState(false);
   const [planning,setPlanning]=useState<PlanningStatus>({ready:false,revision:null});
@@ -106,6 +110,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
     ?"Confirm and save the target keywords before continuing. Return to step 2."
     :keywordMode&&draft.discovery_keywords&&(JSON.stringify(draft.target_keywords?.items.map(k=>k.query))!==JSON.stringify(draft.discovery_keywords.queries)||(planning.ready&&JSON.stringify(planning.keywordQueries)!==JSON.stringify(draft.discovery_keywords.queries)))
       ?"Target keywords no longer match the confirmed discovery. Start a new Case check; this workflow will not collect again.":null;
+  const autoBranch = paymentHandoff.caseId && !keywordProblem && isSignedIn ? automaticOption(draft) : undefined;
   const planningBlocked = planningActive && !planning.ready;
   const planningMessage = planningBlockedMessage(planning);
   const needsGbpRepair = analysisStatus?.status === "failed"
@@ -545,7 +550,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
   }
 
   async function startDiscovery(confirmation: BusinessConfirmation, supplements: string[] = []) {
-    if (branchSaving) return;
+    if (branchSaving || autoBranch) return;
     const conflict = profileConflict(draft.preflight, draft.branch_confirmation?.public_gbp_url ?? confirmation.business_identity.public_gbp_url);
     if (!draft.prospect_workflow_id && conflict) {
       setHandoffMessage(conflict);
@@ -772,18 +777,18 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
               onConfirm={value=>setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value}))}
               onBack={()=>setEditingKeywordScope(true)} onRetryCase={()=>void saveCase()} caseMessage={paymentHandoff.message}/>:null}
             {draft.stage === "prospect_start" && paymentHandoff.caseId && !draft.prospect_workflow_id && Boolean(draft.preflight?.branch_options?.length) &&
-              <PreflightBranchConfirmation key={paymentHandoff.caseId} caseId={paymentHandoff.caseId}
+              <PreflightBranchConfirmation automatic={autoBranch} key={paymentHandoff.caseId+":"+draft.preflight?.preflight_id} caseId={paymentHandoff.caseId}
                 branches={draft.preflight?.branch_options ?? []} request={authenticatedFetch}
                 lookupReason={draft.preflight?.gbp_lookup_reason}
                 receipt={draft.branch_confirmation?.case_id === paymentHandoff.caseId ? draft.branch_confirmation : null}
-                onChange={branch_confirmation => setDraft(current => ({...current,branch_confirmation}))} onBusyChange={setBranchSaving}/>}
+                onChange={updateBranch} onBusyChange={setBranchSaving}/>}
             {draft.stage === "prospect_start" && draft.business_confirmation && (
               <ProspectStartStep
                 reviewScope={draft.prospect_workflow_id ? undefined : paymentHandoff.caseId && draft.branch_confirmation?.case_id === paymentHandoff.caseId ? "saved" : draft.preflight?.branch_options?.length ? "missing" : "unavailable"}
                 business={draft.business_confirmation}
                 status={paymentHandoff.status}
                 message={paymentHandoff.message}
-                caseReady={Boolean(paymentHandoff.caseId)&&!keywordProblem&&!branchSaving}
+                caseReady={Boolean(paymentHandoff.caseId)&&!keywordProblem&&!branchSaving&&!autoBranch}
                 covered={creditState === "covered"}
                 creditBalance={creditBalance}
                 signedIn={Boolean(isSignedIn)}
