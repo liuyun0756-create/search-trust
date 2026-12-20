@@ -155,7 +155,7 @@ export function ReportCaseWorkspace({ cases }: { cases: ReportCaseGroup[] }) {
                     Open latest report <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   {item.latestProspect?.identityReviewAvailable && (
-                    <Link href={`${reportHref(item.latestProspect)}#identity-title`} className="inline-flex items-center rounded-lg border border-[#dfe7dc] px-4 py-2.5 text-sm font-semibold text-[#42614a] hover:bg-[#f2f7f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356b3c]">
+                    <Link href={`${reportHref(item.latestProspect)}?view=advisor&correct=1#identity-title`} className="inline-flex items-center rounded-lg border border-[#dfe7dc] px-4 py-2.5 text-sm font-semibold text-[#42614a] hover:bg-[#f2f7f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356b3c]">
                       Confirm identity
                     </Link>
                   )}

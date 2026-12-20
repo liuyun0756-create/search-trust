@@ -35,8 +35,8 @@ describe("versioned report workspace",()=>{
     mocks.list.mockResolvedValue([modern,{...modern,caseId:"case-2",reportId:"old-report",identityReviewAvailable:undefined}]);
     const html=renderToStaticMarkup(await ReportsPage());
     expect(mocks.list).toHaveBeenCalledWith(ownerId);
-    expect(html).toContain('href="/cases/case-1/reports/report-1#identity-title"');
-    expect(html).not.toContain('href="/cases/case-2/reports/old-report#identity-title"');
+    expect(html).toContain('href="/cases/case-1/reports/report-1?view=advisor&amp;correct=1#identity-title"');
+    expect(html).not.toContain('href="/cases/case-2/reports/old-report?view=advisor&amp;correct=1#identity-title"');
   });
   it("redirects visitors before loading private Case actions", async () => {
     mocks.user.mockResolvedValueOnce(null);

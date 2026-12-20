@@ -12,11 +12,13 @@ import { inheritedIdentityReportVersions } from "./identity-versions";
 /** Completed entitlement precedes any report or revision content read. */
 export async function loadCapabilityOwnerDocument(
   repository: Pick<CapabilityRepository, "loadCompletedReport" | "loadRevision" | "loadSavedIdentity"> & Partial<Pick<CapabilityRepository,"branchSource">>,
-  userId: string, caseId: string, reportId: string, clientView: boolean,
+  userId: string, caseId: string, reportId: string, requestedClient?: boolean,
 ) {
   const report = await repository.loadCompletedReport(userId, caseId, reportId);
   if (!report) return null;
   const revision = await repository.loadRevision(userId, caseId, report);
+  // Legacy readers without a client projection keep their original landing view.
+  const clientView=requestedClient ?? isCustomerReport(report.schema_version);
   const identity = clientView ? undefined : await repository.loadSavedIdentity(report);
   const proof = report.input_manifest.identity_inheritance;
   const branchSource = !clientView && proof?.branch === "retained"
