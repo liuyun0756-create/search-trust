@@ -16,7 +16,7 @@ const conflicts = [
   market:{display_name:"Tacoma, WA, US",country_code:"US",region:"WA",city:"Tacoma",postal_code:"98402",latitude:47.2385734,longitude:-122.440742}},
 ];
 
-async function check(page:Page, sample:typeof fresno|typeof conflicts[number]) {
+async function check(page:Page, sample:typeof fresno|typeof conflicts[number], chooseModel=false) {
  const domain = "entered" in sample ? sample.entered : sample.domain;
  const site = "https://" + domain + "/";
  const base = preflightFixture.identity_candidates[0];
@@ -33,6 +33,11 @@ async function check(page:Page, sample:typeof fresno|typeof conflicts[number]) {
  await page.goto("/e2e/target-keywords?view=industry");
  await page.getByLabel("Business website").fill(domain);
  await page.getByRole("button",{name:/Check this prospect/}).click();
+ if(chooseModel){
+  const model=page.getByRole("combobox",{name:"Operating model"});
+  await expect(model).toHaveValue("");
+  await model.selectOption("service_area");
+ }
  await page.getByRole("button",{name:/Continue with this scope/}).click();
 }
 
@@ -97,7 +102,7 @@ test("a corrected garage-door website uses the standard keyword step for an enro
   revision:0,settings:defaultPlanningSettings(),
  }}));
  await check(page,{name:garage.name,service:garage.service,cid:garage.cid,domain:garage.domain,
-  market:{...garage.market,latitude:null,longitude:null}});
+  market:{...garage.market,latitude:null,longitude:null}},true);
  await expect(page.getByRole("heading",{name:"Target keywords (3–5)"})).toBeVisible();
  await expect(page.getByLabel("Target keyword 1",{exact:true})).toHaveValue("Garage door supplier Tacoma");
  await expect(page.getByLabel("Target keyword 6",{exact:true})).toHaveCount(0);

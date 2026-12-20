@@ -224,3 +224,18 @@ describe("branch identity and contact quality are separate", () => {
     expect(screen.getByText("Unverified")).toBeVisible();
   });
 });
+
+it("does not treat a street address as evidence for a shop, and retains only the current location's override",async()=>{
+  const user=userEvent.setup();
+  const candidate=preflightFixture.identity_candidates[0];
+  const branch={...candidate,business:{...candidate.business,operating_model:"storefront" as const},
+    field_comparisons:candidate.field_comparisons.map(f=>f.field==="service_area"?{...f,site_value:null,gbp_value:"storefront"}:f)};
+  render(<BusinessMatchStep preflight={{...preflightFixture,identity_candidates:[branch,branch]}} submittedGbpUrl={null} onConfirm={vi.fn()} onEditSource={vi.fn()}/>);
+  const model=screen.getByLabelText("Operating model");
+  expect(model).toHaveValue("service_area");
+  await user.selectOptions(model,"storefront");
+  await user.type(screen.getByLabelText("Primary service")," HVAC");
+  expect(model).toHaveValue("storefront");
+  await user.click(screen.getAllByRole("radio")[1]);
+  expect(model).toHaveValue("service_area");
+});
