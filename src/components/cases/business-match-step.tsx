@@ -1,5 +1,6 @@
 "use client";
 
+import {suggestedMode} from "@/lib/preflight-v22/mode-suggestion";
 import {branchEvidence, profileConflict} from "@/lib/preflight-v22/domain-conflict";
 
 import { AlertCircle, ArrowRight, CheckCircle2, Globe2, HelpCircle, MapPin, MapPinned, MinusCircle, PencilLine, SearchCheck, Store } from "lucide-react";
@@ -42,8 +43,10 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
   const initialPrimaryLocation = initialConfirmation?.business_identity.primary_location ?? candidate?.business.primary_location ?? discoveredMarket;
   const initialTargetMarket = initialConfirmation?.target_market ?? discoveredMarket ?? initialPrimaryLocation;
   const [businessName, setBusinessName] = useState(initialConfirmation?.business_identity.business_name ?? candidate?.business.business_name ?? "");
-  const [operatingModel, setOperatingModel] = useState<BusinessIdentity["operating_model"]>(initialConfirmation?.business_identity.operating_model ?? candidate?.business.operating_model ?? "storefront");
+  const [chosenMode, setChosenMode] = useState(initialConfirmation?.business_identity.operating_model);
   const [service, setService] = useState(initialConfirmation?.primary_service ?? preflight.service_candidates[0]?.value ?? "");
+  const suggestion=suggestedMode(candidate,service,initialTargetMarket);
+  const operatingModel=chosenMode ?? suggestion.value;
   const [location, setLocation] = useState(initialPrimaryLocation?.display_name ?? "");
   const [marketName, setMarketName] = useState(initialTargetMarket?.display_name ?? "");
   const [gbpUrl, setGbpUrl] = useState(initialConfirmation?.business_identity.public_gbp_url ?? candidate?.business.public_gbp_url ?? submittedGbpUrl ?? "");
@@ -81,7 +84,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
     setSelectedIndex(index);
     if (!next) return;
     setBusinessName(next.business.business_name);
-    setOperatingModel(next.business.operating_model);
+    setChosenMode(undefined);
     setLocation(next.business.primary_location.display_name);
     setMarketName(preflight.market_candidates[0]?.market.display_name ?? next.business.primary_location.display_name);
     setGbpUrl(next.business.public_gbp_url ?? submittedGbpUrl ?? "");
@@ -112,7 +115,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
       return;
     }
     setGbpError(null);
-    if (conflict) return;
+    if (conflict || !operatingModel) return;
     const primaryLocation = market(location, primaryLocationBase);
     onConfirm({
       business_identity: {
@@ -203,7 +206,12 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
             <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.15em] text-[#718218]">Business identity</p>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <Field label="Business name"><input required value={businessName} onChange={(event) => setBusinessName(event.target.value)} className="field-input" /></Field>
-              <Field label="Operating model"><select value={operatingModel} onChange={(event) => setOperatingModel(event.target.value as BusinessIdentity["operating_model"])} className="field-input"><option value="storefront">Storefront</option><option value="service_area">Service area</option><option value="hybrid">Hybrid</option></select></Field>
+              <div><Field label="Operating model"><select required value={operatingModel ?? ""} onChange={(event) => setChosenMode(event.target.value as BusinessIdentity["operating_model"])} className="field-input"><option value="" disabled>Choose a model</option><option value="storefront">Storefront</option><option value="service_area">Service area</option><option value="hybrid">Hybrid</option></select></Field>
+                {!chosenMode && <p className="mt-2 text-xs text-[#536458]">{suggestion.source==="industry"
+                  ? "Industry suggestion · Service area. Change if needed."
+                  : suggestion.source==="conflict" ? "The website and profile differ. Choose the model for this location."
+                  : suggestion.value ? "Suggested from the "+suggestion.source+"." : "Choose how this business serves customers."}</p>}
+              </div>
               <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2"><Field label="Public GBP"><div className="relative"><MapPinned aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#929b92]" size={16} /><input required type="url" aria-label="Public GBP" autoComplete="url" inputMode="url" value={gbpUrl} onChange={(event) => { setGbpUrl(event.target.value); setGbpError(null); }} aria-describedby={gbpError ? "business-gbp-error" : "business-gbp-help"} placeholder="https://www.google.com/maps?cid=..." className="field-input pl-10" /></div>{gbpError ? <p id="business-gbp-error" role="alert" className="mt-2 text-xs font-semibold leading-5 text-[#a3412c]">{gbpError}</p> : <p id="business-gbp-help" className="mt-2 text-xs leading-5 text-[#798479]">Use the full listing URL with a place ID or cid. A short share link is not traceable enough for the report.</p>}</Field></div>
             </div>
           </div>
