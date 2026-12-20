@@ -25,10 +25,18 @@ describe("owner report page data gate",()=>{
     const savedIdentity: unknown = v22Input.request.business_identity;
     if (!validateSavedIdentity(savedIdentity)) throw new Error("Invalid saved identity fixture");
     const repo = { loadCompletedReport: vi.fn(async () => report), loadRevision: vi.fn(async () => null),
+      branchSource: vi.fn(async (): Promise<"manual"|"automatic"|"unknown"> => "manual"),
       loadSavedIdentity: vi.fn(async () => raw === v22 ? savedIdentity : undefined) };
     const result = await loadCapabilityOwnerDocument(repo, report.input_manifest.user_id, report.input_manifest.case_id, report.id, false);
     expect(result!.identityReviewAvailable).toBe(available);
     if (raw === v22) expect(result!.identityStatus?.[0]?.value).toBe("Manually confirmed");
+    if (raw === v22) {
+      for(const source of ["automatic","unknown"] as const){
+        repo.branchSource.mockResolvedValueOnce(source);
+        const page=await loadCapabilityOwnerDocument(repo,report.input_manifest.user_id,report.input_manifest.case_id,report.id,false);
+        expect(page?.identityStatus?.[0].value).toBe(source==="automatic"?"Automatically matched":"Matched · source unavailable");
+      }
+    }
     if (raw === v12) expect(result!.identityStatus?.map(row=>row.value)).toEqual(["No saved match","Unknown","Unconfirmed"]);
   });
   it("never reads revisions for an uncompleted or unowned candidate",async()=>{

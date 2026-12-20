@@ -5,7 +5,7 @@ export { supportsIdentityReview } from "../report-capability/identity-versions";
 
 export type IdentityStatusRow = {label: string; value: string; detail?: string};
 
-export function identityStatusRows(identity?: BusinessIdentityV2, inheritance?: IdentityInheritance, serviceDefault = false): IdentityStatusRow[] {
+export function identityStatusRows(identity?: BusinessIdentityV2, inheritance?: IdentityInheritance, serviceDefault = false, source?: "manual"|"automatic"|"unknown"): IdentityStatusRow[] {
   const mode = identity?.operating_model;
   const branch = identity?.selected_branch_ref;
   const useDefault = serviceDefault && !mode?.value && !mode?.confirmation_ref && !mode?.conflicts.length
@@ -17,6 +17,8 @@ export function identityStatusRows(identity?: BusinessIdentityV2, inheritance?: 
     && location.confirmation_ref?.selected_branch_ref === branch;
   return [
     { label: "GBP branch match", value: identity && inheritance?.branch === "needs_confirmation" ? "Needs confirmation"
+      : branch && inheritance?.branch === "retained" && source==="automatic" ? "Automatically matched"
+      : branch && inheritance?.branch === "retained" && source==="unknown" ? "Matched · source unavailable"
       : manualBranch ? "Manually confirmed" : identity?.identity_match.state === "matched" ? "Machine matched" : "No saved match" },
     { label: "Operating model", value: mode?.confirmation_ref ? "Manually confirmed"
       : mode?.state === "resolved" ? "Machine identified · awaiting confirmation" : useDefault ? "Service area · industry default" : "Unknown",
