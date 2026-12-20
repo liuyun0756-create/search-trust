@@ -9,6 +9,20 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
  const n=report.customer_narrative, profile=n?.industry;
  if(!n||!profile)return entries;
  const peers=report.gbp_comparison?.rows??[];
+ // This immutable field distinguishes new inputs from pre-change delivery sources.
+ const detailed = Boolean(report.input_manifest.branch_receipt_source);
+ const gapsByQuery = new Map<string, (typeof profile.local_leads)[number]>();
+ if (detailed) {
+   const sorted = profile.local_leads.filter(l => l.channel === "maps" && l.peer_index > 0 &&
+     peers[l.peer_index] && l.customer > l.position && n.search_rows.some(r =>
+       r.query === l.query && r.maps.status === "observed" && r.maps.position === l.customer))
+     .sort((a,b) => (b.customer-b.position)-(a.customer-a.position) || a.position-b.position);
+   for (const lead of sorted) if (!gapsByQuery.has(lead.query)) gapsByQuery.set(lead.query, lead);
+ }
+ function benchmark(query:string) {
+   const lead = gapsByQuery.get(query);
+   return lead ? peers[lead.peer_index].name+" ranked #"+lead.position+" on Google Maps; you ranked #"+lead.customer+"." : "";
+ }
  const number=new Intl.NumberFormat('en-US');
  const ranked:{impact:number;card:Card}[]=[];
  function add(impact:number,family:string,title:string,problem:string,importance:string,remedy:string){
@@ -63,7 +77,9 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
    add(90,'organic_gap','Customers searching for “'+first.query+'” may miss you',
     'Your website was not on the first page of organic results for “'+first.query+'”.'+(others.length?' That page included '+new Intl.ListFormat('en-US').format(others)+'.':''),
     'Searchers can compare the businesses they see before they ever reach your website.',
-    'Check that the most relevant service page explains what you offer, where you work and how to book.');
+    detailed ? 'Update the service page for “'+first.query+'” with the service area and a booking link. '+
+      (benchmark(first.query) || (first.page_one_peers.length ? 'Compare it with '+first.page_one_peers[0]+' on the first organic page.' : 'Track whether it reaches the first organic page.'))
+      : 'Check that the most relevant service page explains what you offer, where you work and how to book.');
  }
  const edge=n.search_rows.find(r=>r.local_pack.status==='observed' && [4,5].includes(r.local_pack.position??0));
  if(edge){
@@ -75,7 +91,24 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
     'Review your Google categories against the services you actually provide.');
  }
  const lead=profile.local_leads.find(l=>l.channel==="maps");
- if(lead&&peers[lead.peer_index]&&!edge){
+ if (detailed) {
+   let count = 0;
+   for (const [query] of gapsByQuery) {
+     if (query === first?.query || query === edge?.query) continue;
+     // Keep higher-priority evidence, and only fill vacant slots with additional terms.
+     if (count && ranked.length >= 3) break;
+     const family = !edge && !count ? "local_edge" : "maps_gap_"+count;
+     const action = count === 0
+       ? 'Add the service area and booking options to the page for “'+query+'”.'
+       : 'Update the services and booking link on your Google Business Profile for “'+query+'”.';
+     add(count ? 11 : 75, family, 'A competitor appears higher for “'+query+'”',
+       'For “'+query+'”, '+benchmark(query),
+       'Customers comparing nearby providers may call a higher listing first.',
+       action+" "+benchmark(query));
+     count++;
+   }
+ }
+ if(!detailed&&lead&&peers[lead.peer_index]&&!edge){
   add(75,'local_edge','Compare your Google Maps listing',
    'For “'+lead.query+'”, '+peers[lead.peer_index].name+' was #'+lead.position+' and you were #'+lead.customer+' on Google Maps.',
    'Customers might call an earlier listing first.',
@@ -86,7 +119,8 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
    add(75,'local_edge','Protect your visibility on Google Maps',
     'For “'+observed.query+'”, '+observed.display_name+' was #1 and you were #'+observed.customer+' on Google Maps.',
     'A customer looking for immediate help may call the first listing before checking the next one.',
-    'Check that your Google profile lists the services available to callers in this area.');
+    detailed ? 'Update your Google Business Profile services for “'+observed.query+'”. '+observed.display_name+' ranked #1 on Google Maps; you ranked #'+observed.customer+'.'
+      : 'Check that your Google profile lists the services available to callers in this area.');
  }
  // A competitor category alone says nothing about the services the client offers.
  const own = peers[0]?.metrics.categories;

@@ -328,7 +328,7 @@ export type Name = string;
 export type ExceptionType = string;
 export type HttpStatus = number | null;
 export type RedirectTarget = string | null;
-export type MatchKind = "machine_matched" | "human_confirmed" | "unresolved";
+export type MatchKind = "machine_matched" | "human_confirmed" | "automatic" | "unresolved";
 export type EvidenceRef = string;
 export type ObservedAt = string;
 export type Value2 = number;
@@ -504,6 +504,7 @@ export type PayloadChecksum1 = string;
 export type ReportId1 = string;
 export type ReportType = "prospect" | "verified_execution";
 export type Version1 = number;
+export type BranchReceiptSource = ("none" | "manual" | "automatic") | null;
 export type CaseId2 = string;
 /**
  * @minItems 1
@@ -1475,6 +1476,7 @@ export interface GbpMetric {
  */
 export interface AnalysisInputManifest {
   base_report_ref?: ReportReference | null;
+  branch_receipt_source?: BranchReceiptSource;
   business: BusinessScope;
   case_id: CaseId3;
   customer_report_base_ruleset?: CustomerReportBaseRuleset;
