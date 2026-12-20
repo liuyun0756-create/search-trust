@@ -50,7 +50,7 @@ describe("ReportCaseWorkspace", () => {
   });
 
   it("shows the real next step without claiming an ungenerated verified plan", () => {
-    const html = renderToStaticMarkup(<ReportCaseWorkspace cases={groupReportsByCase(reports)} />);
+    const html = renderToStaticMarkup(<ReportCaseWorkspace showService cases={groupReportsByCase(reports)} />);
 
     expect(html).toContain("Client Case");
     expect(html).toContain("Prospect Analysis");
@@ -62,4 +62,13 @@ describe("ReportCaseWorkspace", () => {
     expect(html).toContain('href="/cases/case-one/reports/verified-one"');
     expect(html).toContain('href="/cases/case-two/connections"');
   });
+});
+
+it("keeps existing service report URLs but hides the second phase entry by default",()=>{
+  const html=renderToStaticMarkup(<ReportCaseWorkspace cases={groupReportsByCase(reports)}/>);
+  expect(html).not.toContain("Connect client evidence");
+  expect(html).not.toContain("Verified Action Plan");
+  expect(html).not.toContain("/cases/case-two/connections");
+  expect(html).toContain('href="/cases/case-one/reports/verified-one"');
+  expect(html).toContain('href="/cases/case-two/reports/prospect-two"');
 });

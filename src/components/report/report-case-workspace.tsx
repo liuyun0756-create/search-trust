@@ -165,7 +165,7 @@ export function ReportCaseWorkspace({ cases, showService=false }: { showService?
                       <div className="mt-2 rounded-xl border border-[#dfe7dc] bg-white p-1.5 shadow-[0_8px_24px_rgba(30,60,37,0.08)] sm:w-[360px]">
                         {item.reports.map((report) => (
                           <Link key={report.reportId} href={reportHref(report)} className="flex items-center justify-between gap-4 rounded-lg px-3 py-3 text-xs hover:bg-[#f2f7f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#356b3c]">
-                            <span className="font-semibold text-[#2b4431]">{report.type === "prospect" ? "Prospect Analysis" : "Verified Action Plan"} · v{report.version}</span>
+                            <span className="font-semibold text-[#2b4431]">{report.type === "prospect" ? "Prospect Analysis" : showService ? "Verified Action Plan" : "Service report"} · v{report.version}</span>
                             <span className="whitespace-nowrap text-[#8b998d]">{displayReportDate(report.generatedAt)}</span>
                           </Link>
                         ))}
