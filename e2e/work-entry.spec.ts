@@ -369,6 +369,12 @@ test.describe("homepage work entry", () => {
 
   test("does not send Serve a client through Prospect intake", async ({ page }) => {
     await page.goto("/cases/new");
+    if(process.env.SHOW_CLIENT_SERVICE_ENTRY!=="true"){
+      await expect(page.getByLabel("Business website")).toBeVisible();
+      await expect(page.getByText("Serve a client", {exact:true})).toHaveCount(0);
+      await expect(page.getByText(/Session draft|One client \/ four decisions|Before using a credit|Your active task resumes|Free setup returns/i)).toHaveCount(0);
+      return;
+    }
     await page.getByText("Serve a client", { exact: true }).click();
     await expect(page.getByRole("link", { name: "Choose an existing Case" })).toHaveAttribute("href", "/cases/service");
     await expect(page.getByRole("button", { name: /Check this prospect/ })).toHaveCount(0);

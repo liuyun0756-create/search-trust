@@ -21,7 +21,6 @@ export function NewCaseStepper({ stage }: { stage: WorkspaceStage }) {
   return (
     <nav aria-label="New Case progress" className="border-b border-[#e3eae2] px-5 py-5 lg:border-b-0 lg:px-0 lg:py-0">
       <div className="mb-4 flex items-center justify-between lg:mb-9 lg:block">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#668a50]">One client / four decisions</p>
         <p className="text-[10px] font-semibold text-[#8b998d] lg:mt-2">Step {current + 1} of {steps.length}</p>
       </div>
       <ol className="grid grid-cols-4 gap-2 lg:block lg:space-y-0">
