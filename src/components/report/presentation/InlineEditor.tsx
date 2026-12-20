@@ -39,6 +39,7 @@ type Props = {
   approved: boolean;
   frozen?: PublicDocument;
   legacy?: ReactNode;
+  evidenceHref?:string;
   delivery?: ReactNode;
 };
 type Check = {
@@ -236,6 +237,7 @@ export function InlineEditor({
   approved,
   frozen,
   legacy,
+  evidenceHref="?view=advisor",
   delivery,
 }: Props) {
   const [editing, toggle] = useState(false),
@@ -343,6 +345,8 @@ export function InlineEditor({
       const result = await response.json();
       if (operation === "preview") {
         review(result);
+        toggle(true);
+        window.scrollTo?.(0,0);
         return;
       }
       if (operation === "approve") {
@@ -363,10 +367,40 @@ export function InlineEditor({
       if (!reloading.current) lock(false);
     }
   }
+  const readyToSend=approved && !dirty && current===revision;
+  const [sendMenu,setSendMenu]=useState(false);
   const doc =
     current === revision && !dirty && frozen ? frozen : publish(sources, sheet);
   return (
     <div className={css.work}>
+      {!preview && <header className={css.actionHeader}>
+        <div className={css.topRow}>
+          <a href="/reports">← Cases</a>
+          <span className={css.state}>{dirty ? "Unsaved changes" : readyToSend ? "Approved · Revision "+current : current ? "Draft · Revision "+current : "Original · Not approved"}</span>
+          {editing ? <>
+            <button disabled={busy} onClick={()=>toggle(false)}>Exit edit mode</button>
+            <button disabled={busy || !dirty} onClick={()=>send("draft")}>Save draft</button>
+            <button disabled={busy} onClick={()=>brand(true)}>Brand</button>
+            <button disabled={busy} className={css.primary} onClick={()=>send("preview")}>Review &amp; approve</button>
+          </> : <>
+            <button disabled={busy} className={css.primary} onClick={()=>{toggle(true);setSendMenu(false);}}>Edit</button>
+            <button className={css.sendMenu} aria-expanded={sendMenu} onClick={()=>setSendMenu(!sendMenu)}>Send ▾</button>
+            <div className={css.sendActions} data-open={sendMenu}>
+              {readyToSend && delivery ? delivery : <>
+                <button disabled={busy} onClick={()=>send("preview")}>Share link</button>
+                <button disabled={busy} onClick={()=>send("preview")}>Download PDF</button>
+              </>}
+            </div>
+          </>}
+        </div>
+        <nav aria-label="Report reading view" className={css.viewTabs}>
+          <span aria-current="page">Client report</span><a href={evidenceHref}>Evidence</a>
+          {editing ? <><button disabled={busy} onClick={()=>add("issue")}>+ Issue</button>
+            <button disabled={busy} onClick={()=>add("strength")}>+ Strength</button></>
+            : !readyToSend && <small>Review and approve before sharing or downloading.</small>}
+        </nav>
+      </header>}
+      {message && <p role="status" className={css.notice}>{message}</p>}
       {preview ? (
         <>
           <PublicPaper document={preview.document} />
@@ -418,18 +452,6 @@ export function InlineEditor({
         <>
           {editing ? (
             <>
-              <div className={css.bar}>
-                <button onClick={() => add("issue")}>+ Issue</button>
-                <button onClick={() => add("strength")}>+ Strength</button>
-                <button onClick={() => brand(true)}>Brand</button>
-                <button
-                  disabled={busy}
-                  className={css.primary}
-                  onClick={() => send("preview")}
-                >
-                  Approve
-                </button>
-              </div>
               <fieldset disabled={busy}>
                 <Paper brand={sheet.brand}>
                   {sheet.edits.map((item, i) => {
@@ -514,18 +536,6 @@ export function InlineEditor({
           ) : (
             <PublicPaper document={doc} />
           )}
-          <div className={css.buttons}>
-            <button disabled={busy} onClick={() => toggle(!editing)}>
-              {editing ? "Exit edit mode" : "Edit mode"}
-            </button>
-            {editing && (
-              <button disabled={busy || !dirty} onClick={() => send("draft")}>
-                Save draft
-              </button>
-            )}
-            {dirty && <small>Unsaved changes</small>}
-          </div>
-          {!editing && !dirty && current === revision && approved && delivery}
           {field && (
             <TextEditor
               block={field}
@@ -555,11 +565,7 @@ export function InlineEditor({
           )}
         </>
       )}
-      {message && (
-        <p role="status" className={css.notice}>
-          {message}
-        </p>
-      )}
+
     </div>
   );
 }

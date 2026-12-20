@@ -38,7 +38,7 @@ import { original } from "@/lib/report-capability/presentation/model";
 import { accountBrand } from "@/lib/report-capability/presentation/store";
 
 export async function generateMetadata({searchParams}:{searchParams:Promise<{view?:string}>}):Promise<Metadata>{
- if ((await searchParams).view==="client") return {title:{absolute:"Local SEO report"}, description:"Private local SEO report", icons:{icon:[]},alternates:null,keywords:[],robots:{index:false,follow:false}, openGraph:null,twitter:null};
+ if ((await searchParams).view!=="advisor") return {title:{absolute:"Local SEO report"}, description:"Private local SEO report", icons:{icon:[]},alternates:null,keywords:[],robots:{index:false,follow:false}, openGraph:null,twitter:null};
  return {
   title: "Local SEO Intelligence Report | SearchTrust",
   description: "A private SearchTrust v2.2 evidence-backed local search report.",
@@ -51,7 +51,7 @@ export default async function ReportV22Page({
   searchParams,
 }: {
   params: Promise<{ caseId: string; reportId: string }>;
-  searchParams: Promise<{ view?: string | string[]; implementationRevision?: string | string[] }>;
+  searchParams: Promise<{ view?: string | string[]; correct?:string; implementationRevision?: string | string[] }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
@@ -74,7 +74,7 @@ export default async function ReportV22Page({
     if (![caseId, reportId].every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))) notFound();
     if(isReviewDeliveryEnabled()&&await new ReviewDeliveryRepository(client).report(user.userId,caseId,reportId))redirect(`/cases/${caseId}/reports/${reportId}/review`);
     const capability = await loadCapabilityOwnerDocument(new CapabilityRepository(client),
-      user.userId, caseId, reportId, query.view === "client");
+      user.userId, caseId, reportId, query.view === undefined ? undefined : query.view === "client");
     if (!capability) notFound();
     const base = `/cases/${encodeURIComponent(caseId)}/reports/${encodeURIComponent(reportId)}`;
     const implementationVersions = isImplementationRecordsEnabled()
@@ -83,37 +83,45 @@ export default async function ReportV22Page({
     if (capability.sources) {
       const defaults=await accountBrand(client,user.userId), snapshot=capability.presentation;
       return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
-        <InlineEditor key={reportId} sources={capability.sources} defaults={defaults}
+        <InlineEditor evidenceHref={base+"?view=advisor"} key={reportId} sources={capability.sources} defaults={defaults}
           endpoint={`/api/v2${base}/presentation`} approved={capability.hasApproved} revision={capability.deliveryRevision}
           initial={{brand:snapshot?.document.brand ?? defaults, edits:snapshot?.edits.items ?? capability.sources.map(original)}}
           frozen={snapshot?.document}
           legacy={!snapshot && capability.hasApproved ? <CapabilityReportDocument document={capability.document}/> : undefined}
-          delivery={<CapabilityDeliveryActions whiteLabel={!!snapshot} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>}/>
+          delivery={<CapabilityDeliveryActions toolbar whiteLabel={!!snapshot} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>}/>
       </main>;
     }
     if (capability.compactCustomer) return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+      <nav aria-label="Report reading view" className="sticky top-0 z-10 flex gap-5 bg-white p-4 print:hidden">
+        <Link href="/reports">← Cases</Link><strong aria-current="page">Client report</strong>
+        <Link href={base+"?view=advisor"}>Evidence</Link>
+        <Link href={base+"?view=advisor#delivery"}>Edit &amp; deliver</Link>
+      </nav>
       <CapabilityReportDocument document={capability.document}/>
     </main>;
     return <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+      <nav aria-label="Report reading view" className="sticky top-0 z-10 mx-auto mb-5 flex max-w-4xl gap-5 border-b bg-white p-4 text-sm print:hidden">
+        <Link href="/reports">← Cases</Link>
+        {capability.inline || capability.hasApproved || capability.document.customerOverview ? <Link href={base+"?view=client"} aria-current={capability.approvedRevision?"page":undefined}>Client report</Link>:null}
+        <Link href={base+"?view=advisor"} aria-current={!capability.approvedRevision?"page":undefined}>Evidence</Link>
+      </nav>
       <div className="mx-auto mb-6 max-w-4xl space-y-4">
         <Link href={`/cases/${encodeURIComponent(caseId)}/connections`} className="text-sm font-medium underline underline-offset-4">Evidence &amp; connections</Link>
         <p className="text-sm text-[#52695b]">
-          {capability.approvedRevision ? `Approved client report · Revision ${capability.approvedRevision}` : `System report · Version ${capability.version}`}
+          {capability.approvedRevision ? `Approved client report · Revision ${capability.approvedRevision}` : `Evidence · Version ${capability.version}`}
         </p>
         {capability.pendingDraft ? <p className="text-sm">A delivery draft is awaiting approval. The system report below retains the original findings and recommendations.</p> : null}
         {capability.observationWarnings.map((warning, index) => <p key={index} role="note" className="rounded-xl border border-[#e0c786] bg-[#fff8e6] p-4 text-sm leading-6 text-[#70541f]">{warning}</p>)}
-        {capability.hasApproved || capability.document.customerOverview ? <nav aria-label="Report reading view" className="flex flex-wrap gap-4 text-sm">
-          <Link href={base} aria-current={!capability.approvedRevision ? "page" : undefined} className="underline underline-offset-4">System report</Link>
-          <Link href={`${base}?view=client`} aria-current={capability.approvedRevision ? "page" : undefined} className="underline underline-offset-4">{capability.hasApproved ? "Approved client report" : "Client preview"}</Link>
-        </nav> : null}
       </div>
       {capability.identityStatus ? <div className="mx-auto mb-6 max-w-4xl">
         <SavedIdentityCard rows={capability.identityStatus}/>
       </div> : null}
       {query.view !== "client" && capability.identityReviewAvailable
-        ? <IdentityConfirmation branchSource={capability.branchSource} serviceDefault={capability.serviceDefault} caseId={caseId} reportId={reportId} inheritance={capability.identityInheritance} allowUnconfirmedMode={capability.allowUnconfirmedMode} /> : null}
+        ? <details open={query.correct==="1"} className="mx-auto mb-6 max-w-4xl scroll-mt-24 print:hidden">
+          <summary className="cursor-pointer py-3 font-semibold text-[#245345]">Review or correct the Google profile</summary>
+          <IdentityConfirmation branchSource={capability.branchSource} serviceDefault={capability.serviceDefault} caseId={caseId} reportId={reportId} inheritance={capability.identityInheritance} allowUnconfirmedMode={capability.allowUnconfirmedMode} /></details> : null}
       <CapabilityReportDocument document={capability.document} technicalDetails={!capability.approvedRevision} />
-      <CapabilityDeliveryActions whiteLabel={!!capability.presentation} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>
+      <div id="delivery" className="scroll-mt-24"><CapabilityDeliveryActions whiteLabel={!!capability.presentation} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/></div>
       {capability.inline ? <Link className="block mx-auto max-w-4xl underline" href={`${base}?view=client`}>Edit client preview</Link> : <CapabilityOwnerEditor key={reportId} initial={capability.editable} orderConstraints={capability.orderConstraints} candidateReport={capability.candidateReport} />}
       {implementationVersions.length ? <>
         <nav aria-label="Implementation record source version" className="mx-auto mt-8 flex max-w-4xl flex-wrap gap-3 text-sm">

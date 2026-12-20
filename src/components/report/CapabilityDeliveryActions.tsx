@@ -11,7 +11,7 @@ export async function saveCapabilityPdf(response:Response) {
   const anchor=document.createElement("a");anchor.href=url;anchor.download=response.headers.get("content-disposition")?.includes('filename="Client-Report-')?(response.headers.get("content-disposition")?.includes("proof.pdf")?"Client-Report-proof.pdf":"Client-Report.pdf"):"SearchTrust-Approved-Report.pdf";
   document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
 }
-export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pathPrefix="",whiteLabel=false}:{whiteLabel?:boolean;caseId:string;reportId:string;revision:number;approved:boolean;pathPrefix?:string}) {
+export function CapabilityDeliveryActions({caseId,reportId,revision,approved,toolbar=false,pathPrefix="",whiteLabel=false}:{toolbar?:boolean;whiteLabel?:boolean;caseId:string;reportId:string;revision:number;approved:boolean;pathPrefix?:string}) {
   const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
   const [shares,setShares]=useState<Share[]>([]),[shareUrl,setShareUrl]=useState("");
   const [agency,setAgency]=useState(""),[client,setClient]=useState(""),[footer,setFooter]=useState(""),[logo,setLogo]=useState("");
@@ -37,7 +37,13 @@ export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pat
     reader.onload=()=>{setLogo(String(reader.result??""));setLogoLoading(false);};
     reader.onerror=()=>{setMessage("Could not read this logo.");setLogoLoading(false);};reader.readAsDataURL(file);
   }
-  return <section aria-label="Approved report delivery" className="mx-auto my-6 max-w-4xl space-y-4 rounded-2xl border border-[#dce6d9] bg-white p-5">
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [opened,setOpened]=useState(false);
+  const download=()=>void run(async()=>{
+        await saveCapabilityPdf(await fetch(`${base}/client-pdf`,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedRevision:revision,branding:{agency_name:agency,client_name:client,footer_note:footer,agency_logo_data:logo}})}));
+        setMessage(`Approved revision ${revision} downloaded.`);
+      });
+  const actions=<section aria-label="Approved report delivery" className="mx-auto my-6 max-w-4xl space-y-4 rounded-2xl border border-[#dce6d9] bg-white p-5">
     <h2 className="font-semibold">Deliver the reviewed report</h2>
     <p className="text-sm">{approved?`PDF and new links use approved revision ${revision}.` : "Approve the latest saved content before downloading a client PDF or creating a new link."} Existing links keep their original approved version until they expire or you revoke them.</p>
     {!whiteLabel && <details><summary className="cursor-pointer text-sm font-medium">Optional PDF branding</summary>
@@ -50,10 +56,7 @@ export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pat
       </fieldset>
     </details>}
     <div className="flex flex-wrap gap-3">
-      <button className={button} disabled={!ready||busy||logoLoading||!approved} onClick={()=>void run(async()=>{
-        await saveCapabilityPdf(await fetch(`${base}/client-pdf`,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedRevision:revision,branding:{agency_name:agency,client_name:client,footer_note:footer,agency_logo_data:logo}})}));
-        setMessage(`Approved revision ${revision} downloaded.`);
-      })}>Download approved PDF</button>
+      <button className={button} disabled={!ready||busy||logoLoading||!approved} onClick={download}>Download approved PDF</button>
       <button className={button} disabled={!ready||busy||!approved} onClick={()=>void run(async()=>{
         const response=await fetch(`${base}/client-shares`,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedRevision:revision})});
         const data=await response.json();if(!response.ok)throw new Error(data.error??"Could not create a link. Refresh shared links before retrying.");
@@ -75,4 +78,14 @@ export function CapabilityDeliveryActions({caseId,reportId,revision,approved,pat
       })}>Revoke link</button>:null}</li>):<li className="text-sm">No shared links yet.</li>}</ul>:null}
     <p role="status" className="text-sm">{busy?"Preparing delivery…":message}</p>
   </section>;
+  if(!toolbar)return actions;
+  return <>
+    <button disabled={!ready||busy||!approved} onClick={()=>{setOpened(true);dialog.current?.showModal();}}>Share link</button>
+    <button disabled={!ready||busy||logoLoading||!approved} onClick={download}>Download PDF</button>
+    <dialog onClose={()=>setOpened(false)} ref={dialog} aria-label="Share approved report">
+      <button disabled={busy} onClick={()=>dialog.current?.close()}>Close</button>
+      {actions}
+    </dialog>
+    {message && !opened && <small role="status">{message}</small>}
+  </>;
 }

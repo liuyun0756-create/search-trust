@@ -34,7 +34,7 @@ export function IdentityConfirmation({branchSource,caseId,reportId,endpoint,onCo
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  return <section aria-labelledby="identity-title" className="mx-auto mb-8 max-w-4xl rounded-2xl border-2 border-[#718b73] bg-[#f4f8f0] p-6 text-[#22382c]">
-  <p className="text-xs font-semibold uppercase tracking-wider">Review before approving</p><h2 id="identity-title" className="mt-2 text-2xl font-semibold">Identity confirmation</h2>
+  <p className="text-xs font-semibold uppercase tracking-wider">Review before approving</p><h2 id="identity-title" style={{scrollMarginTop:100}} className="mt-2 text-2xl font-semibold">Identity confirmation</h2>
   <p className="mt-3 text-sm">Confirmation applies to a new report only. Existing reports and share links keep their saved versions. Customer review data must be collected separately.</p>
   {error&&<div role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3">{error}<button className="ml-3 underline" disabled={busy} onClick={()=>execute('workspace')}>Reload identity workspace</button></div>}
   {!workspace&&!error&&<p role="status" className="mt-4">Loading saved identity…</p>}
