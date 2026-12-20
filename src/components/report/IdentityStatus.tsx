@@ -13,15 +13,15 @@ function branchEvidence(identity: BusinessIdentityV2) {
   return ref ? `Saved branch ID ${ref}` : "No branch ID saved";
 }
 
-export function IdentityStatus({ identity, checks = [], inheritance, serviceDefault }: {
-  serviceDefault?: boolean;
+export function IdentityStatus({branchSource, identity, checks = [], inheritance, serviceDefault }: {
+  branchSource?:"manual"|"automatic"|"unknown";serviceDefault?: boolean;
   identity?: BusinessIdentityV2;
   checks?: ContactCheck[];
   inheritance?: IdentityInheritance;
 }) {
   const mode = identity?.operating_model;
   const branch = identity?.selected_branch_ref;
-  const rows = identityStatusRows(identity, inheritance, serviceDefault);
+  const rows = identityStatusRows(identity, inheritance, serviceDefault, branchSource);
   const matchedOn: readonly string[] = identity?.identity_match.matched_on ?? [];
   const phone = checks.find(check => check.field === "phone" && check.status === "confirmed");
   const phoneEvidence = matchedOn.includes("phone") || phone?.result === "match" ? "Recorded match"

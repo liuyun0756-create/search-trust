@@ -156,6 +156,11 @@ export class CapabilityRepository {
   }
 
   /** Call after checking report entitlement. Read only the identity from the bound recipe. */
+  async branchSource(userId:string, caseId:string, id:string): Promise<"manual"|"automatic"|"unknown"> {
+    const {data,error} = await this.db.rpc("v26_branch_source", {p_user_id:userId,p_case_id:caseId,p_id:id});
+    return !error && (data==="manual" || data==="automatic") ? data : "unknown";
+  }
+
   async loadSavedIdentity(report: CapabilityReport): Promise<BusinessIdentityV2 | undefined> {
     const manifest = report.input_manifest;
     if (!supportsIdentityReview(report.report_type, manifest.ruleset_version, report.schema_version)) return undefined;

@@ -11,25 +11,29 @@ import { inheritedIdentityReportVersions } from "./identity-versions";
 
 /** Completed entitlement precedes any report or revision content read. */
 export async function loadCapabilityOwnerDocument(
-  repository: Pick<CapabilityRepository, "loadCompletedReport" | "loadRevision" | "loadSavedIdentity">,
+  repository: Pick<CapabilityRepository, "loadCompletedReport" | "loadRevision" | "loadSavedIdentity"> & Partial<Pick<CapabilityRepository,"branchSource">>,
   userId: string, caseId: string, reportId: string, clientView: boolean,
 ) {
   const report = await repository.loadCompletedReport(userId, caseId, reportId);
   if (!report) return null;
   const revision = await repository.loadRevision(userId, caseId, report);
   const identity = clientView ? undefined : await repository.loadSavedIdentity(report);
+  const proof = report.input_manifest.identity_inheritance;
+  const branchSource = !clientView && proof?.branch === "retained"
+    ? await repository.branchSource?.(userId,caseId,proof.source_identity_version_id) ?? "unknown"
+    : undefined;
   const approved = clientView && revision?.status === "approved" ? revision : null;
   const compactCustomer = clientView && isCustomerReport(report.schema_version);
   const editable = revision ? editableVisibility(report,{ ...revision.content, expected_revision: revision.revision }) : initialCapabilityRevision(report);
   const inline = supportsPresentation(report.schema_version) && !!report.customer_narrative;
   const serviceDefault = report.customer_narrative?.industry?.mode_hint === "service_area";
   return {
-    serviceDefault, inline, sources: inline && clientView ? presentationSources(report, editable) : undefined,
+    branchSource, serviceDefault, inline, sources: inline && clientView ? presentationSources(report, editable) : undefined,
     presentation: revision?.presentation,
     compactCustomer,
     document: projectCapabilityReport(report, approved?.content, !!approved || compactCustomer),
     identityStatus: report.report_type === "prospect" && !clientView
-      ? identityStatusRows(identity, report.input_manifest.identity_inheritance ?? undefined, serviceDefault) : undefined,
+      ? identityStatusRows(identity, report.input_manifest.identity_inheritance ?? undefined, serviceDefault, branchSource) : undefined,
     observationWarnings: compactCustomer ? [] : observationWarnings(report),
     version: report.version,
     identityReviewAvailable: supportsIdentityReview(report.report_type, report.input_manifest.ruleset_version, report.schema_version),
