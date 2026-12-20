@@ -4,7 +4,7 @@ import {profileConflict} from "@/lib/preflight-v22/domain-conflict";
 import {supportsIndustry} from "@/lib/target-keywords/industry";
 import {sameTargetMarket} from "@/lib/report-v22/normalization";
 
-import { Check, LockKeyhole, RotateCcw, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -74,7 +74,7 @@ function planningBlockedMessage(status: PlanningStatus) {
   }
 }
 
-export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,industryEnabled:industryAccountEnabled=false}:{industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
+export function NewCaseWorkspace({showService=false,planningEnabled=false,keywordsEnabled=false,industryEnabled:industryAccountEnabled=false}:{showService?:boolean;industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
   const [draft, setDraft] = useState<NewCaseDraft>(() => createNewCaseDraft(undefined,undefined,{target_keywords_enabled:keywordsEnabled}));
   const [editingKeywordScope,setEditingKeywordScope]=useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -739,15 +739,6 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
       <div className="mx-auto grid min-h-[calc(100vh-68px)] max-w-[1500px] lg:grid-cols-[264px_1fr]">
         <aside className="border-[#e3eae2] bg-white lg:flex lg:flex-col lg:border-r lg:px-6 lg:py-9">
           <NewCaseStepper stage={draft.stage} />
-          <div className="hidden px-3 lg:mt-auto lg:block">
-            <div className="border-t border-[#e3eae2] pt-5">
-              <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#668a50]"><LockKeyhole size={13} />{creditCopy.title}</p>
-              <ul className="mt-3 space-y-2 text-[11px] leading-4 text-[#718073]">
-                {creditCopy.details.map(detail => <li key={detail} className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-[#678850]" />{detail}</li>)}
-              </ul>
-            </div>
-            <p className="mt-5 text-[10px] leading-4 text-[#9aa79a]">Session draft<br /><span className="break-all">{draft.draft_case_id}</span></p>
-          </div>
         </aside>
         <main className="relative overflow-hidden bg-[#f7faf7] px-5 py-8 sm:px-8 sm:py-12 lg:px-12 xl:px-[72px] xl:py-16">
           <div className="relative mx-auto max-w-[980px]">
@@ -757,7 +748,7 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
               {paymentHandoff.status === "error" && <Link href="/reports" className="mt-2 inline-block underline">Cases &amp; reports</Link>}
             </div>}
             {planningActive&&paymentHandoff.caseId&&(draft.stage==="coverage"||draft.stage==="auth_handoff") ? <PlanningSettings key={`${paymentHandoff.caseId}:${draft.stage}`} caseId={paymentHandoff.caseId} onStatus={setPlanning} locked={draft.stage==="auth_handoff"}/> : null}
-            {draft.stage === "goal_website" && <GoalWebsiteStep key={draft.draft_case_id} initialGoal={draft.goal} initialSiteUrl={draft.site_url} initialGbpUrl={draft.gbp_url} onSubmit={startPreflight} />}
+            {draft.stage === "goal_website" && <GoalWebsiteStep showService={showService} key={draft.draft_case_id} initialGoal={draft.goal} initialSiteUrl={draft.site_url} initialGbpUrl={draft.gbp_url} onSubmit={startPreflight} />}
             {draft.stage === "preflight_running" && <PreflightStatus kind="loading" title="Checking the public evidence surface" message="We’re resolving the business website, public profile, service, market, and available analysis modules." />}
             {draft.stage === "preflight_failed" && <PreflightStatus kind="error" title="Preflight needs attention" message={draft.preflight_error?.message ?? "The public data check could not be completed."} onRetry={() => void startPreflight({ goal: draft.goal, site_url: draft.site_url, gbp_url: draft.gbp_url })} />}
             {draft.stage === "business_confirmation" && draft.preflight && (!keywordMode||!draft.business_confirmation||editingKeywordScope) && <BusinessMatchStep key={draft.preflight.preflight_id} preflight={draft.preflight} submittedGbpUrl={draft.gbp_url} initialConfirmation={draft.business_confirmation} onConfirm={confirmBusiness} onEditSource={() => setDraft((current) => reduceWorkspaceState(current, { type: "CHANGE_SOURCE", goal: current.goal, site_url: current.site_url, gbp_url: current.gbp_url }))} />}
@@ -829,7 +820,6 @@ export function NewCaseWorkspace({planningEnabled=false,keywordsEnabled=false,in
                 </section>
               )
             )}
-            <p className="mt-10 flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-[#849084]"><RotateCcw size={12} />Your active task resumes from its real status after a refresh.</p>
           </div>
         </main>
       </div>

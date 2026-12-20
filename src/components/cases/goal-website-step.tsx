@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowRight, BriefcaseBusiness, ChevronDown, Globe2, Handshake, SearchCheck, ShieldCheck } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, ChevronDown, Globe2, Handshake, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 
 import type { WorkGoal } from "@/lib/preflight-v22";
 
 interface GoalWebsiteStepProps {
+  showService?: boolean;
   initialGoal: WorkGoal;
   initialSiteUrl: string;
   initialGbpUrl: string | null;
@@ -44,11 +45,12 @@ const goalContext = {
   },
 } satisfies Record<WorkGoal, { label: string; title: string; detail: string; action: string }>;
 
-export function GoalWebsiteStep({ initialGoal, initialSiteUrl, initialGbpUrl, error, onSubmit }: GoalWebsiteStepProps) {
+export function GoalWebsiteStep({ showService=false, initialGoal, initialSiteUrl, initialGbpUrl, error, onSubmit }: GoalWebsiteStepProps) {
   const [goal, setGoal] = useState(initialGoal);
   const [siteUrl, setSiteUrl] = useState(initialSiteUrl);
   const [gbpUrl, setGbpUrl] = useState(initialGbpUrl ?? "");
   const [showGbp, setShowGbp] = useState(Boolean(initialGbpUrl));
+  const chooseGoal=showService || initialGoal==="work_existing_client";
   const context = goalContext[goal];
 
   function submit(event: FormEvent) {
@@ -65,12 +67,12 @@ export function GoalWebsiteStep({ initialGoal, initialSiteUrl, initialGbpUrl, er
           <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[#9bad61]" />
           <span className="text-[#7b877b]">Free setup</span>
         </div>
-        <h1 className="max-w-2xl text-[clamp(2.35rem,5vw,4.4rem)] font-semibold leading-[0.98] tracking-[-0.055em] text-[#132015]">Choose where to begin.</h1>
-        <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-[#5f6c60] sm:text-base">For a new prospect, enter the business website and check its public scope for free. For an existing client, choose a completed Case and continue the service work.</p>
+        <h1 className="max-w-2xl text-[clamp(2.35rem,5vw,4.4rem)] font-semibold leading-[0.98] tracking-[-0.055em] text-[#132015]">{chooseGoal ? "Choose where to begin." : "Check a prospect’s website."}</h1>
+        <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-[#5f6c60] sm:text-base">For a new prospect, enter the business website and check its public scope for free.{chooseGoal && " For an existing client, choose a completed Case and continue the service work."}</p>
       </div>
 
-      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[0.88fr_1.25fr] lg:gap-8">
-        <fieldset className="rounded-[24px] bg-[#e8ede4] p-5 sm:p-6">
+      <form onSubmit={submit} className={chooseGoal ? "grid gap-6 lg:grid-cols-[0.88fr_1.25fr] lg:gap-8":"max-w-2xl"}>
+        {chooseGoal && <fieldset className="rounded-[24px] bg-[#e8ede4] p-5 sm:p-6">
           <legend className="sr-only">What are you working on?</legend>
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#6d786d]">01 / Choose the work moment</p>
           <div className="mt-5 space-y-2.5">
@@ -94,7 +96,7 @@ export function GoalWebsiteStep({ initialGoal, initialSiteUrl, initialGbpUrl, er
             <h2 className="mt-1.5 text-lg font-bold leading-6 tracking-[-0.02em] text-[#1d281e]">{context.title}</h2>
             <p className="mt-1 text-xs leading-5 text-[#647064]">{context.detail}</p>
           </div>
-        </fieldset>
+        </fieldset>}
 
         {goal === "work_existing_client" ? (
           <div className="flex flex-col justify-center rounded-[24px] bg-white p-5 shadow-[0_24px_70px_rgba(35,52,29,0.08)] ring-1 ring-[#dfe5da] sm:p-7">
@@ -105,7 +107,7 @@ export function GoalWebsiteStep({ initialGoal, initialSiteUrl, initialGbpUrl, er
             <p className="mt-4 text-xs leading-5 text-[#798479]">Choosing a Case does not use a credit. A new client without a Prospect Case needs the separate direct-service workflow; this form will not create a fictional Prospect report for them.</p>
           </div>
         ) : <div className="rounded-[24px] bg-white p-5 shadow-[0_24px_70px_rgba(35,52,29,0.08)] ring-1 ring-[#dfe5da] sm:p-7">
-          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#6d786d]">02 / Add the business</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#6d786d]">{chooseGoal && "02 / "}Add the business</p>
           <label htmlFor="client-site" className="mt-5 block text-sm font-bold text-[#263026]">Business website</label>
           <div className="relative mt-2.5">
             <Globe2 aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7b877b]" size={19} />
@@ -132,23 +134,6 @@ export function GoalWebsiteStep({ initialGoal, initialSiteUrl, initialGbpUrl, er
           </div>
         </div>}
 
-        {goal === "win_new_client" ? <div aria-label="What the free setup returns" className="grid overflow-hidden rounded-2xl border border-[#e3eae2] bg-white text-[#1d2a22] sm:grid-cols-[1fr_1fr_1.15fr] lg:col-span-2">
-          <div className="px-5 py-5 sm:px-6">
-            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#668a50]"><SearchCheck size={14} />Free setup returns</p>
-            <p className="mt-2 text-sm font-bold">A confirmed public business</p>
-            <p className="mt-1 text-xs leading-5 text-[#718073]">Website and public identity matched to the right company.</p>
-          </div>
-          <div className="px-5 py-5 sm:px-6">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#668a50]">Scope you can inspect</p>
-            <p className="mt-2 text-sm font-bold">Service and market context</p>
-            <p className="mt-1 text-xs leading-5 text-[#718073]">What the Case is about before provider-backed discovery begins.</p>
-          </div>
-          <div className="bg-[#f2f7f1] px-5 py-5 sm:px-6">
-            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#668a50]"><ShieldCheck size={14} />Then you decide</p>
-            <p className="mt-2 text-sm font-bold">Approve complete analysis · 1 credit</p>
-            <p className="mt-1 text-xs leading-5 text-[#718073]">Competitor discovery starts only after the confirmed scope and clear credit boundary.</p>
-          </div>
-        </div> : null}
       </form>
     </section>
   );

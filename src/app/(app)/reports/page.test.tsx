@@ -50,3 +50,13 @@ describe("versioned report workspace",()=>{
     const html=renderToStaticMarkup(await ReportsPage());expect(html).toContain("/cases/case-2/reports/review-2");expect(mocks.reviews).toHaveBeenCalled();
   });
 });
+
+it("only the reversible display setting enables service navigation",async()=>{
+ const {showClientServiceEntry}=await import("@/lib/cases/display");
+ try {
+   vi.stubEnv("SHOW_CLIENT_SERVICE_ENTRY",undefined);
+   expect(showClientServiceEntry()).toBe(false);
+   vi.stubEnv("SHOW_CLIENT_SERVICE_ENTRY","true");
+   expect(showClientServiceEntry()).toBe(true);
+ } finally {vi.unstubAllEnvs();}
+});

@@ -110,7 +110,7 @@ function Stage({
   );
 }
 
-export function ReportCaseWorkspace({ cases }: { cases: ReportCaseGroup[] }) {
+export function ReportCaseWorkspace({ cases, showService=false }: { showService?:boolean; cases: ReportCaseGroup[] }) {
   const reportCount = cases.reduce((total, item) => total + item.reports.length, 0);
 
   return (
@@ -120,7 +120,7 @@ export function ReportCaseWorkspace({ cases }: { cases: ReportCaseGroup[] }) {
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#668a50]">Active client work</p>
           <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-[#1d2a22]">{cases.length} {cases.length === 1 ? "Case" : "Cases"}, {reportCount} report {reportCount === 1 ? "version" : "versions"}</h2>
         </div>
-        <p className="max-w-md text-sm leading-6 text-[#718073]">Each Case keeps the prospect diagnosis and later verified plan in one continuous client record.</p>
+        <p className="max-w-md text-sm leading-6 text-[#718073]">{showService ? "Each Case keeps the prospect diagnosis and later verified plan in one continuous client record." : "Open a report to review the client version."}</p>
       </div>
 
       <div className="grid gap-4">
@@ -144,7 +144,7 @@ export function ReportCaseWorkspace({ cases }: { cases: ReportCaseGroup[] }) {
                 <div className="mt-6 rounded-xl bg-[#f2f7f1] px-5 py-4">
                   <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#59805d]">Current working point</p>
                   <p className="mt-2 text-sm font-semibold leading-6 text-[#2b4431]">
-                    {item.latestVerified
+                    {!showService ? "Review the latest report before sharing it with the client." : item.latestVerified
                       ? "Client evidence has been applied. Review the verified priorities before delivery."
                       : "The prospect diagnosis is ready. Review it now, then connect client evidence when the engagement begins."}
                   </p>
@@ -165,7 +165,7 @@ export function ReportCaseWorkspace({ cases }: { cases: ReportCaseGroup[] }) {
                       <div className="mt-2 rounded-xl border border-[#dfe7dc] bg-white p-1.5 shadow-[0_8px_24px_rgba(30,60,37,0.08)] sm:w-[360px]">
                         {item.reports.map((report) => (
                           <Link key={report.reportId} href={reportHref(report)} className="flex items-center justify-between gap-4 rounded-lg px-3 py-3 text-xs hover:bg-[#f2f7f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#356b3c]">
-                            <span className="font-semibold text-[#2b4431]">{report.type === "prospect" ? "Prospect Analysis" : "Verified Action Plan"} · v{report.version}</span>
+                            <span className="font-semibold text-[#2b4431]">{report.type === "prospect" ? "Prospect Analysis" : showService ? "Verified Action Plan" : "Service report"} · v{report.version}</span>
                             <span className="whitespace-nowrap text-[#8b998d]">{displayReportDate(report.generatedAt)}</span>
                           </Link>
                         ))}
@@ -179,7 +179,7 @@ export function ReportCaseWorkspace({ cases }: { cases: ReportCaseGroup[] }) {
                 <p className="mb-6 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6d8870]">Case progression</p>
                 <div className="space-y-7">
                   <Stage index="1" title="Prospect Analysis" description="Public evidence for a specific first client conversation." report={item.latestProspect} />
-                  <Stage index="2" title="Verified Action Plan" description="Client performance data used to confirm, revise, or defer the first diagnosis." report={item.latestVerified} pendingHref={`/cases/${encodeURIComponent(item.caseId)}/connections`} />
+                  {showService && <Stage index="2" title="Verified Action Plan" description="Client performance data used to confirm, revise, or defer the first diagnosis." report={item.latestVerified} pendingHref={`/cases/${encodeURIComponent(item.caseId)}/connections`} />}
                 </div>
                 <p className="mt-7 text-xs leading-5 text-[#788879]">Reports are generated versions. Client sharing and PDF export always act on the version you open.</p>
               </div>

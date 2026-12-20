@@ -1,3 +1,4 @@
+import {showClientServiceEntry} from "@/lib/cases/display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, FileSearch, Plus } from "lucide-react";
@@ -59,7 +60,7 @@ export default async function ReportsPage() {
           <div>
             <div className="mb-3 flex items-center gap-2 text-[#668a50]"><span className="h-1.5 w-1.5 rounded-full bg-[#9bc96f]" aria-hidden="true" /><span className="text-[10px] font-black uppercase tracking-[0.18em]">Private report workspace</span></div>
             <h1 className="text-[38px] font-black leading-[1.04] tracking-[-0.06em] sm:text-[50px]">Client Case workspace</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6c7b70]">Follow each business from the first prospect diagnosis to a verified action plan. Every generated version, evidence review and client deliverable stays attached to the same Case.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6c7b70]">{showClientServiceEntry() ? "Follow each business from the first prospect diagnosis to a verified action plan. Every generated version, evidence review and client deliverable stays attached to the same Case." : "Review your reports, edit the client version and share it when you’re ready."}</p>
           </div>
           <Link href="/cases/new" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#26432e] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#365d40]"><Plus className="h-4 w-4" /> Start a new Case</Link>
         </div>
@@ -76,7 +77,7 @@ export default async function ReportsPage() {
           </div>
         ) : null}
 
-        {!failed && reports.length > 0 ? <ReportCaseWorkspace cases={cases} /> : null}
+        {!failed && reports.length > 0 ? <ReportCaseWorkspace showService={showClientServiceEntry()} cases={cases} /> : null}
       </section>
     </main>
   );
