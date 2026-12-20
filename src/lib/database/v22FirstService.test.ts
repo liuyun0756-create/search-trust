@@ -1,6 +1,7 @@
 import {readFixtureMigration} from "./test-support/read-fixture-migration.mjs";
-import { randomUUID } from "node:crypto";
-import { readdir } from "node:fs/promises";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import {pgcrypto} from "@electric-sql/pglite/contrib/pgcrypto";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import sample from "../report-capability/contracts/fixtures/first_service-0.json";
@@ -9,7 +10,7 @@ import { canonicalDigest, canonicalJsonText } from "../verified-analysis-v22/dig
 let db: PGlite;
 const json = JSON.stringify;
 // Minimal SQL-boundary sources, not captured customer data or a live generator run.
-async function fixture(sourceState?: string, saveScope = true, v2Mode?: string | null) {
+async function fixture(sourceState?: string, saveScope = true, v2Mode?: string | null, archiveKey?: Buffer) {
   const report = structuredClone(sample), m = report.input_manifest;
   const owner = randomUUID(), caseId = randomUUID(), job = randomUUID(), connection = randomUUID();
   const fetched = new Date(Date.now()-86400000).toISOString(), evaluated = new Date(Date.now()-1000).toISOString();
@@ -30,6 +31,7 @@ async function fixture(sourceState?: string, saveScope = true, v2Mode?: string |
   }
   await db.query(`insert into google_connections(id,user_id,google_subject,granted_scopes,access_token_ciphertext,access_token_iv,access_token_auth_tag,refresh_token_ciphertext,refresh_token_iv,refresh_token_auth_tag,encryption_key_version,token_expires_at)
     values($1,$2,$3,array['openid','email','profile','https://www.googleapis.com/auth/webmasters.readonly','https://www.googleapis.com/auth/analytics.readonly'],decode('01','hex'),decode('02','hex'),decode('03','hex'),decode('04','hex'),decode('05','hex'),decode('06','hex'),'test-key',now()+interval '1 hour')`,[connection,owner,owner]);
+  const fresh = new Map<string,Record<string,unknown>>();
   for(const s of m.snapshots) {
     Object.assign(s,{snapshot_id:randomUUID(),case_id:caseId,fetched_at:fetched,expires_at:expires});
     const privateSource=['gsc','ga4'].includes(s.source_kind), type=s.source_kind==='public_gbp'?'gbp':s.source_kind;
@@ -37,6 +39,12 @@ async function fixture(sourceState?: string, saveScope = true, v2Mode?: string |
     if(s.binding_id) await db.query(`insert into case_source_bindings(id,case_id,connection_id,source_type,external_resource_id,external_resource_name,identity_match_status,health_status,confirmed_by_user_id,confirmed_at)
       values($1,$2,$3,$4,$5,'Test resource','matched','healthy',$6,now())`,[s.binding_id,caseId,connection,type,`${type}-resource`,owner]);
     const payload={schema_version:s.schema_version,resource_id:`${type}-resource`,identity_match_status:'matched',health_status:'healthy',completed_at:fetched};
+    if (archiveKey && !privateSource) {
+      if (s.source_kind==='site') Object.assign(payload,{html:'<p>public</p>'.repeat(800)});
+      s.payload_checksum=canonicalDigest(payload);
+      fresh.set(s.snapshot_id,payload);
+      continue;
+    }
     s.payload_checksum=canonicalDigest(payload);
     await db.query(`insert into data_snapshots(id,case_id,binding_id,source_type,schema_version,fetched_at,expires_at,sync_trigger,health_status,normalized_payload,payload_checksum,coverage_start,coverage_end,provider_request_context)
       values($1,$2,$3,$4,$5,$6,$7,'report_generation',$12,$8,$9,$10,$10,$11)`,[s.snapshot_id,caseId,s.binding_id,type,s.schema_version,
@@ -69,7 +77,7 @@ async function fixture(sourceState?: string, saveScope = true, v2Mode?: string |
     job,generation,token,json({cost_ledger_revision:1})]).then(r=>r.rows[0].value);
   const prepare=async(wrongIdentity=false,token?:string)=>{
     const rows=(await db.query<{id:string;normalized_payload:Record<string,unknown>}>('select id,normalized_payload from data_snapshots where case_id=$1',[caseId])).rows;
-    const payload=(id:string)=>rows.find(r=>r.id===id)!.normalized_payload;
+    const payload=(id:string)=>fresh.get(id) ?? rows.find(r=>r.id===id)!.normalized_payload;
     const sources=m.snapshots.slice(0,4).map(s=>({kind:s.source_kind,binding:{snapshot_id:s.snapshot_id,case_id:caseId,
       source_type:s.source_kind==='public_gbp'?'gbp':s.source_kind,schema_version:s.schema_version,payload_checksum:s.payload_checksum,
       fetched_at:s.fetched_at,expires_at:s.expires_at,health_status:'healthy',identity_match_status:'matched'},payload:payload(s.snapshot_id)}));
@@ -85,6 +93,37 @@ async function fixture(sourceState?: string, saveScope = true, v2Mode?: string |
     for(const s of recipe.request.first_party_input.snapshots){delete (s as Partial<typeof s>).normalized_payload;delete (s as Partial<typeof s>).raw_payload;}
     m.generation_input_checksum=canonicalDigest(body);
     m.input_checksum=canonicalDigest(Object.fromEntries(Object.entries(m).filter(([key])=>key!=="input_checksum")));
+    if (archiveKey && token) {
+      const compact=structuredClone(body);
+      const site=compact.public_input.evidence_input.sources.find(s=>s.kind==="site")!;
+      const html=String(site.payload.html);
+      site.payload.html={$st_html_v1:"sha256:"+createHash("sha256").update(html).digest("hex"),bytes:Buffer.byteLength(html)};
+      const sign=(kind:string,original:string,projection:string)=>createHmac("sha256",archiveKey)
+        .update(["st1",owner,caseId,job,m.id,m.input_checksum,kind,original,projection].join("|")).digest("hex");
+      const input={
+        p_user_id:owner,p_case_id:caseId,p_job_id:job,p_run_generation:1,p_manifest:m,
+        p_manifest_canonical:canonicalJsonText(Object.fromEntries(Object.entries(m).filter(([k])=>k!=="input_checksum"))),
+        p_recipe:recipe,p_previous_canonical:null,
+        p_public_source_canonicals:Object.fromEntries(compact.public_input.evidence_input.sources.map(s=>[s.kind,canonicalJsonText(s.payload)])),
+        p_archive:{
+          site:sign("site",site.binding.payload_checksum,canonicalDigest(site.payload)),
+          generation:sign("generation",m.generation_input_checksum,canonicalDigest(compact)),
+        },
+      };
+      const run=(value:typeof input)=>db.query("select freeze_v22_archived_first_service($1,$2,$3)",[token,json({cost_ledger_revision:2}),json(value)]);
+      const injected=structuredClone(input);
+      Object.assign(injected.p_recipe.request.first_party_input.snapshots[0],{normalized_payload:{forged:true}});
+      await expect(run(injected)).rejects.toThrow("CAPABILITY_RECIPE_PRIVATE_PAYLOAD_FORBIDDEN");
+      const swapped=structuredClone(input);
+      swapped.p_recipe.request.first_party_input.snapshots[0].binding_id=randomUUID();
+      await expect(run(swapped)).rejects.toThrow("CAPABILITY_RECIPE_SOURCE_INVALID");
+      await expect(run({...input,p_archive:{...input.p_archive,generation:"0".repeat(64)}})).rejects.toThrow("ARCHIVE_INVALID_RECEIPT");
+      expect((await db.query("select * from freeze_private.receipts where manifest_id=$1",[m.id])).rows).toEqual([]);
+      const result=await run(input);
+      const resolved=await db.query<{v:unknown}>("select resolve_v22_capability_analysis_input($1,$2,$3,$4,1) v",[job,caseId,m.id,m.input_checksum]);
+      expect(resolved.rows[0].v).toMatchObject({manifest:m,request:compact});
+      return result;
+    }
     if(token)return db.query('select freeze_v22_first_service_preparation($1,$2,$3)',[token,json({cost_ledger_revision:2}),json({
       p_user_id:owner,p_case_id:caseId,p_job_id:job,p_run_generation:1,p_manifest:m,
       p_manifest_canonical:canonicalJsonText(Object.fromEntries(Object.entries(m).filter(([key])=>key!=="input_checksum"))),
@@ -817,4 +856,40 @@ describe.sequential("first service isolated reservation and input binding",()=>{
     await f.start();await expect(db.query("update capability_first_service_preparations set business_identity='{}' where job_id=$1",[f.job])).rejects.toThrow();
     await expect(db.transaction(async tx=>{await tx.exec('set local role service_role');await tx.query("delete from capability_first_service_preparations where job_id=$1",[f.job]);})).rejects.toThrow(/permission denied/);
   });
+
+  it("preserves service metrics, lease, receipt and single debit under the optional archive overlay",async()=>{
+    const original=db;
+    db=new PGlite({extensions:{pgcrypto}});
+    try {
+      await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema extensions;create extension pgcrypto with schema extensions;");
+      for (const name of (await readdir("supabase/migrations")).sort())
+        await db.exec(await readFixtureMigration("supabase/migrations/"+name));
+      await db.exec(await readFile("supabase/local/archived-freeze.sql","utf8"));
+      const key=randomBytes(32);
+      await db.query("insert into freeze_private.verifier values(true,$1)",[key]);
+      for(const role of ["anon","authenticated","service_role"]){
+        const a=await db.query(`select has_function_privilege($1,'public.freeze_v22_archived_first_service(uuid,jsonb,jsonb)','EXECUTE') as write,
+          has_function_privilege($1,'public.inspect_v22_freeze_state(uuid,uuid,uuid,integer,uuid,text)','EXECUTE') as probe,
+          has_table_privilege($1,'freeze_private.epoch','SELECT') as marker`,[role]);
+        expect(a.rows[0]).toEqual({write:role==="service_role",probe:role==="service_role",marker:false});
+      }
+      const f=await fixture(undefined,true,undefined,key);
+      await f.reserve();await f.discovered();await f.start();await f.begin();
+      const token=randomUUID();await f.claim(token);
+      const inspect=async()=> (await db.query<{state:{recovery_epoch:string}}>(
+        "select inspect_v22_freeze_state($1,$2,$3,1,$4,'first_service') as state",[f.owner,f.caseId,f.job,token])).rows[0].state;
+      const before=await inspect();
+      expect(before).toMatchObject({charge_reserved:true,lease_owned:true,manifest_exists:false});
+      await db.exec("truncate freeze_private.epoch");
+      expect((await inspect()).recovery_epoch).not.toEqual(before.recovery_epoch);
+      await f.prepare(false,token);
+      expect(await inspect()).toMatchObject({manifest_exists:true});
+      await f.complete();await f.complete();
+      expect(await f.balance()).toBe(4);
+      expect((await db.query("select kind,delta from credit_ledger where workflow_charge_id=$1",[f.job])).rows)
+        .toEqual([{kind:"verified_debit",delta:-1}]);
+    } finally {
+      await db.close();db=original;
+    }
+  },60000);
 });
