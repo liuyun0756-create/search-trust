@@ -1,4 +1,7 @@
 import {readdir, readFile} from "node:fs/promises";
+import {createHash, createHmac, randomBytes} from "node:crypto";
+import {PGlite} from "@electric-sql/pglite";
+import {pgcrypto} from "@electric-sql/pglite/contrib/pgcrypto";
 import {expect, it} from "vitest";
 import {canonicalDigest, canonicalJsonText} from "../verified-analysis-v22/digest";
 import {database, enrolled, legacy, rpc} from "./test-support/acquisition-binding.mjs";
@@ -62,7 +65,7 @@ async function expectRejected(db:Database, run:() => Promise<unknown>, code:stri
   }
 }
 
-async function lifecycle(db:Database, original:Fixture, version:Version) {
+async function lifecycle(db:Database, original:Fixture, version:Version, key?:Buffer) {
   const now = Date.now();
   const data = retime(original, now - 60_000 - Date.parse(original.manifest.evaluated_at));
   const {manifest:m, request:q, report, review} = data;
@@ -70,6 +73,8 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
   expect(m.ruleset_version).toBe(version.ruleset_version);
   expect(m.schema_version).toBe(version.manifest_version);
   expect(report.schema_version).toBe(version.report_version);
+  const page = (req: typeof q) => req.evidence_input.sources.find(s=>s.kind==="site")!.payload.selected_pages![0].deep_snapshot;
+  if (key) page(q).html += "真实的测试页".repeat(3000);
   const serp = q.evidence_input.sources.find(source => source.kind === "serp")!;
   for (const source of q.evidence_input.sources) {
     if (source.kind === "competitor" && "market_snapshot_checksum" in source.payload) {
@@ -122,9 +127,37 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
       "CAPABILITY_IDENTITY_BINDING_INVALID");
     await db.exec("rollback to savepoint unaligned_case; release savepoint unaligned_case");
   }
-  const frozen = await rpc(db,"freeze_v22_acquisition_preparation",frozenInput);
+  const projected = structuredClone(q);
+  function seal(manifest:typeof m,kind:string,original:string,small:string) {
+    return createHmac("sha256",key!).update(["st1",owner,caseId,manifest.job_id,manifest.id,
+      manifest.input_checksum,kind,original,small].join("|")).digest("hex");
+  }
+  async function archive() {
+    const html = page(q).html;
+    const marker = {$st_html_v1:"sha256:"+createHash("sha256").update(html).digest("hex"),bytes:Buffer.byteLength(html)};
+    Reflect.set(page(projected),"html",marker);
+    const site = projected.evidence_input.sources.find(s=>s.kind==="site")!;
+    const input = structuredClone(frozenInput.p_input);
+    expect(Reflect.deleteProperty(input, "p_generation_canonical")).toBe(true);
+    input.p_public_source_canonicals.site=canonicalJsonText(site.payload);
+    const p_archive = {
+      generation:seal(m,"generation",m.generation_input_checksum,canonicalDigest(projected)),
+      site:seal(m,"site",site.binding.payload_checksum,canonicalDigest(site.payload)),
+    };
+    const body = {...frozenInput,p_input:{...input,p_archive}};
+    const call = (payload:typeof body)=>rpc(db,"freeze_v22_archived_acquisition",payload);
+    const forged=structuredClone(body);
+    forged.p_input.p_archive.generation="0".repeat(64);
+    await expectRejected(db,()=>call(forged),"ARCHIVE_INVALID_RECEIPT");
+    const tamper=structuredClone(body);
+    tamper.p_input.p_public_source_canonicals.site+=" ";
+    await expectRejected(db,()=>call(tamper),"ARCHIVE_INVALID_RECEIPT");
+    expect((await db.query("select * from freeze_private.receipts")).rows).toEqual([]);
+    return call(body);
+  }
+  const frozen = key ? await archive() : await rpc(db,"freeze_v22_acquisition_preparation",frozenInput);
   expect(frozen).toMatchObject({manifest_id:m.id,input_checksum:m.input_checksum});
-  expect(await rpc(db,"hydrate_v22_capability_generation_input",{p_manifest:m,p_recipe:data.recipe})).toEqual(q);
+  expect(await rpc(db,"hydrate_v22_capability_generation_input",{p_manifest:m,p_recipe:data.recipe})).toEqual(projected);
   const storage = {
     p_user_id:owner,p_case_id:caseId,p_job_id:m.job_id,p_payload:report,
     p_canonical_content:canonicalJsonText(report),p_run_generation:1,
@@ -213,9 +246,14 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
   }
 
   const calls: {preview:boolean;id:string}[] = [];
-  const prepared = await db.query<{value:unknown}>(`
+  const projectedUpdate = {...projected,business_identity:review.identity};
+  const smallDigest = canonicalDigest(projectedUpdate);
+  const previewManifest = preview.report.input_manifest;
+  const prepared = await db.query<{value:unknown}>(key ?
+    "select public.prepare_v22_archived_reassessment($1,$2,$3,$4,$5::jsonb,$6,$7,$8) as value" : `
     select public.prepare_v22_public_reassessment($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::jsonb,$6) as value
-  `,[owner,caseId,m.job_id,request_id,preview,canonicalJsonText(preview)],{
+  `,[owner,caseId,m.job_id,request_id,preview,canonicalJsonText(preview),
+      ...(key?[seal(previewManifest,"generation",previewManifest.generation_input_checksum,smallDigest),smallDigest]:[])],{
     onNotice(notice) {
       if (notice.message === "version_matrix_recipe_lookup" && notice.detail) calls.push(JSON.parse(notice.detail));
     },
@@ -240,7 +278,7 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
   expect((await ledger()).rows).toEqual(before);
   const saved = await rpc(db,"get_v22_identity_workspace",{p_user_id:owner,p_case_id:caseId,p_report_id:review.report.id});
   expect(saved.report).toEqual(review.report);
-  expect(saved.request).toEqual(updated);
+  expect(saved.request).toEqual(projectedUpdate);
 }
 
 it("runs both real SQL lifecycles for every active registry version", async () => {
@@ -286,3 +324,45 @@ it("runs both real SQL lifecycles for every active registry version", async () =
     await db.close();
   }
 },30_000);
+
+it("archives V24 and V26 HTML without changing report, reassessment, ACL or ledger semantics",async()=>{
+  const db = await database(true,undefined,new PGlite({extensions:{pgcrypto}}));
+  try {
+    await db.exec("create schema extensions; create extension pgcrypto with schema extensions");
+    await db.exec(`
+      create schema storage;
+      create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+      create table storage.objects(bucket_id text);
+      alter table storage.objects enable row level security;
+      create policy fixture_allow on storage.objects for all using (true) with check (true);
+      grant usage on schema storage to anon, authenticated, service_role;
+      grant select, insert on storage.objects to anon, authenticated, service_role;
+    `);
+    await db.exec(await readFile("supabase/local/archived-freeze.sql","utf8"));
+    expect((await db.query("select id,public from storage.buckets")).rows)
+      .toEqual([{id:"searchtrust-freeze-v1",public:false}]);
+    await db.exec("insert into storage.objects values ('unrelated'), ('searchtrust-freeze-v1')");
+    for (const role of ["anon","authenticated"]) {
+      await db.exec("set role " + role);
+      expect((await db.query("select * from storage.objects")).rows).toEqual([{bucket_id:"unrelated"}]);
+      await expect(db.exec("insert into storage.objects values ('searchtrust-freeze-v1')")).rejects.toThrow();
+      await db.exec("reset role");
+    }
+    const key = randomBytes(32);
+    await db.query("insert into freeze_private.verifier values(true,$1)",[key]);
+    for (const role of ["anon","authenticated","service_role"]) {
+      const result = await db.query("select has_schema_privilege($1,'freeze_private','USAGE') as private,has_function_privilege($1,'public.freeze_v22_archived_acquisition(uuid,jsonb,jsonb)','EXECUTE') as call",[role]);
+      expect(result.rows[0]).toEqual({private:false,call:role==="service_role"});
+    }
+    await auditRecipeLookups(db);
+    for (const name of ["v24","v24-without-reviews","v26","v26-without-reviews"]) {
+      const version = (await db.query<Version>("select * from v22_capability_versions() where ruleset_version=$1",["v22_capability_public_"+name.split("-")[0]])).rows[0];
+      const fixture = JSON.parse(await readFile(fixtureDirectory+"/"+name+".json","utf8"));
+      for (const mode of [key,undefined]) {
+        await db.exec("begin");
+        try { await lifecycle(db,fixture,version,mode); }
+        finally { await db.exec("rollback"); }
+      }
+    }
+  } finally { await db.close(); }
+},60000);
