@@ -45,3 +45,41 @@ test("a new Case can confirm a saved GBP branch before the paid entry", async ({
   await expect(page.getByRole("button",{name:"Start analysis · uses 1 credit"})).toBeEnabled();
   expect(reservations).toBe(0);
 });
+
+for(const interrupted of [false,true])test("automatic profile save before reserve · "+(interrupted?"retry":"refresh"), async({page})=>{
+  const cid="9308775580876614598", profile="https://www.google.com/maps?cid="+cid;
+  const token=Buffer.from(JSON.stringify({auto_policy:"unique_cid_domain_v1",branch_ref:cid,entity_keys:{cid},
+    preflight_id:preflightFixture.preflight_id,domain:E2E_BUSINESS.normalized_domain,auto_market:E2E_BUSINESS.primary_location,
+    public_gbp_url:profile})).toString("base64url")+"."+"a".repeat(64);
+  const branch={ref:cid,public_gbp_url:profile,name:E2E_BUSINESS.business_name,address:"12 Example St, Austin, TX",
+    domain_matched:true,phone_matched:true,evidence_token:token};
+  let calls=0,charges=0;
+  await page.route("**/api/v2/preflight",route=>route.fulfill({json:{...preflightFixture,
+    identity_candidates:[{...preflightFixture.identity_candidates[0],business:{...E2E_BUSINESS,public_gbp_url:profile}}],
+    branch_options:[branch]}}));
+  await page.route("**/api/v2/cases/*/prospect-workflow",route=>{charges++;return route.abort();});
+  await page.route("**/api/v2/cases/*/branch-confirmation",route=>{
+    calls++;
+    expect(route.request().postDataJSON()).toEqual({automatic:true,evidence_token:token});
+    if(interrupted && calls===1)return route.abort();
+    return route.fulfill({json:{id:randomUUID(),case_id:new URL(route.request().url()).pathname.split("/")[4],revision:1,
+      public_gbp_url:profile,expires_at:E2E_LATER,source:"automatic"}});
+  });
+  await openProspectStart(page);
+  const start=page.getByRole("button",{name:"Start analysis · uses 1 credit"});
+  if(interrupted){
+    await expect(page.getByRole("button",{name:"Retry save"})).toBeVisible();
+    await expect(start).toBeDisabled();
+    await page.getByRole("button",{name:"Retry save"}).click();
+  }
+  const saved=page.getByText(/Google profile saved automatically/);
+  await expect(saved).toBeVisible();
+  await expect(start).toBeEnabled();
+  await page.reload();
+  await expect(saved).toBeVisible();
+  await page.getByRole("button",{name:"Continue without customer reviews"}).click();
+  await page.reload();
+  await expect(page.getByText(/this report won’t include customer reviews/)).toBeVisible();
+  expect(calls).toBe(interrupted?2:1);
+  expect(charges).toBe(0);
+});

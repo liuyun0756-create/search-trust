@@ -172,7 +172,7 @@ export function reduceWorkspaceState(
   switch (event.type) {
     case "CONFIRM_SCOPE_FOR_KEYWORDS":
       if(state.schema_version!==KEYWORD_DRAFT_SCHEMA_VERSION||state.prospect_workflow_id)return state;
-      return touch(state,{branch_confirmation:undefined,...clearDiscovery(),stage:"business_confirmation",business_confirmation:event.confirmation,target_keywords:null},now);
+      return touch(state,{branch_confirmation:state.branch_confirmation===null?null:undefined,...clearDiscovery(),stage:"business_confirmation",business_confirmation:event.confirmation,target_keywords:null},now);
     case "EDIT_TARGET_KEYWORDS":
       if(state.schema_version!==KEYWORD_DRAFT_SCHEMA_VERSION||state.stage!=="business_confirmation"||state.prospect_workflow_id)return state;
       return touch(state,{target_keywords:{items:event.items,binding:null,case_id:state.target_keywords?.case_id??null}},now);
@@ -201,7 +201,7 @@ export function reduceWorkspaceState(
       return touch(state, {
         stage: "prospect_start",
         business_confirmation: event.confirmation,
-        branch_confirmation:undefined,...clearDiscovery(),
+        branch_confirmation:state.branch_confirmation===null?null:undefined,...clearDiscovery(),
         prospect_workflow_id: state.prospect_workflow_id,
       }, now);
     case "START_DISCOVERY":
