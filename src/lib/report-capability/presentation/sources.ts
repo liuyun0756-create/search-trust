@@ -175,14 +175,15 @@ export function presentationSources(
         ...table.rows.flatMap((r) => [r.label, ...r.values]),
       ],
     });
-  view.nextSteps.forEach((step, i) =>
+  view.nextSteps.forEach((step, index) => {
+    const i = view.stepParents?.[index] ?? index;
     sources.push({
       kind: "step",
       id: "step:" + families[i],
       parent: issues[i].id,
       text: [step],
       incomplete: issues[i].incomplete,
-    }),
-  );
+    });
+  });
   return sources;
 }

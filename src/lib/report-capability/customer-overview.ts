@@ -148,7 +148,10 @@ export function customerOverview(report: CapabilityReport, visibleActions: Reado
       businesses: businesses.map(row => row.name),
       rows: [...table.filter(row => !narrative || row.values.some(value => value !== "Not assessed")), ...industryRows(report), ...pages],
     } : null,
-    nextSteps: issueEntries.map(entry => entry.nextStep),
+    nextSteps: issueEntries.flatMap(entry => entry.nextStep ? [entry.nextStep] : []),
+    ...(issueEntries.some(entry => !entry.nextStep)
+      ? { stepParents: issueEntries.flatMap((entry, index) => entry.nextStep ? [index] : []) }
+      : {}),
   };
 }
 

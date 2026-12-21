@@ -8,15 +8,17 @@ function words(text: string) {
 const recruitment = /\b(?:jobs?|careers?|employment)\b/i;
 const excluded = /(?:^|[/_-])(?:careers?|jobs?|employment|blog|news|tag|category|author|_dm)(?:[/_-]|$)/i;
 const key = (url: string) => url.replace(/\/$/, "").replace("://www.", "://").toLowerCase();
-export type ServiceEvidence = { navigation: string[]; rejected: Set<string>; checked: Set<string> };
+export type ServiceEvidence = { navigation: string[]; rejected: Set<string>; checked: Set<string>; timedOut?: Set<string> };
 
 // Keep the full inventory on the server. Only the selected, validated URL can enter copy.
 export function serviceEvidence(pages: unknown): ServiceEvidence {
-  const result: ServiceEvidence = { navigation: [], rejected: new Set(), checked: new Set() };
+  const result: ServiceEvidence = { navigation: [], rejected: new Set(), checked: new Set(), timedOut: new Set() };
   if (!Array.isArray(pages)) return result;
   for (const row of pages) {
     if (!row || typeof row.url !== "string") continue;
     const urls = [row.url, row.final_url].filter((v): v is string => typeof v === "string");
+    if (row.error_code === "page_timeout" && !row.status_code)
+      result.timedOut?.add(key(row.url));
     const invalid = row.status_code !== 200 || recruitment.test(String(row.h1 ?? "")) ||
       urls.some(u => excluded.test(u));
     for (const url of urls) (invalid ? result.rejected : result.checked).add(key(url));
@@ -95,4 +97,18 @@ export function pageAction(report: CapabilityReport, query: string, evidence?: S
     ? "explain pipe material options and add a quote request"
     : "describe common repair needs and add a booking link";
   return 'For “'+query+'”, '+task+' on '+url+'.';
+}
+
+// Only name a timed-out target as a link to verify, never as a checked page.
+export function navigationTarget(report: CapabilityReport, topic: "electrical" | "hvac", site?: ServiceEvidence) {
+  const domain = new URL(report.input_manifest.business.site_url).hostname.replace(/^www\./, "");
+  for (const link of site?.navigation ?? []) {
+    try {
+      const url = new URL(link);
+      if (url.protocol !== "https:" || url.hostname.replace(/^www\./, "") !== domain ||
+          url.port || url.username || url.password || url.hash || url.search ||
+          url.pathname.replace(/\/$/, "") !== "/" + topic) continue;
+      if (site?.timedOut?.has(key(link)) || site?.checked.has(key(link))) return url.pathname;
+    } catch { continue; }
+  }
 }

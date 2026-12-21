@@ -253,3 +253,33 @@ it("Rod's: pairs a verified local sweep with a named Maps gap, never fills in mi
  n.search_rows[2].local_pack={...n.search_rows[2].local_pack,status:"observed",position:2};
  expect(lead()).not.toContain("all 6");
 });
+
+it("keeps three search findings but commissions one HVAC page and one electrical page",()=>{
+ const r=sample(), n=r.customer_narrative!, industry=n.industry!;
+ const revision=initialCapabilityRevision(r);
+ r.input_manifest.branch_receipt_source="automatic";
+ const base=new URL(r.input_manifest.business.site_url).origin;
+ const site=serviceEvidence([{page_type:"home",url:base+"/",status_code:200,internal_links:[base+"/hvac",base+"/electrical"]},
+   ...["/electrical","/hvac"].map(path=>({url:base+path,error_code:"page_timeout"}))]);
+ const queries=["HVAC contractor near me","HVAC contractor Omaha","electrical services Omaha"];
+ n.search_rows=queries.map((query,i)=>{
+  const row=structuredClone(n.search_rows[0]);
+  row.query=query;
+  for(const channel of [row.organic,row.local_pack,row.maps]){
+    channel.status="not_detected";channel.position=null;
+  }
+  if(i!==2){row.maps.status="observed";row.maps.position=6-i;}
+  return row;
+ });
+ industry.local_leads=queries.slice(0,2).map((query,i)=>({query,channel:"maps",position:1,
+   peer_index:1,customer:6-i,evidence_ref:"saved-position"}));
+ const view=customerOverview(r,[],undefined,site);
+ expect(view.issues).toHaveLength(3);
+ expect(view.nextSteps).toHaveLength(2);
+ expect(view.stepParents).toEqual([0,2]);
+ for(const token of [...queries.slice(0,2),"/hvac","#6","#5"])expect(view.nextSteps[0]).toContain(token);
+ for(const token of [queries[2],"/electrical","booking button"])expect(view.nextSteps[1]).toContain(token);
+ const sources=presentationSources(r,revision,site);
+ const steps=sources.filter(s=>s.kind==="step");
+ expect(steps.map(s=>s.parent)).toEqual(sources.filter(s=>s.kind==="issue").filter((_,i)=>i!==1).map(s=>s.id));
+});
