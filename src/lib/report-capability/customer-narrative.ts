@@ -128,10 +128,13 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   const behind = mapsGaps(report).values().next().value;
   const peer = behind && report.gbp_comparison?.rows[behind.peer_index];
   const difference = behind ? behind.customer - behind.position : 0;
+  const sweptLocal = narrative.search_rows.length > 1 && narrative.search_rows.every(
+    row => row.local_pack.status === "observed" && row.local_pack.position === 1,
+  );
   const lead = behind && peer
     ? (reviewLeader(narrative) && count
       ? `You lead in Google reviews (${number.format(count.value)} vs. ${number.format(Number(narrative.review_lead_over))} for the closest competitor), but you`
-      : "You") + ` ranked #${behind.customer} on Google Maps for ${quote(behind.query)}, ${difference} ${difference===1?"place":"places"} behind ${peer.name} (#${behind.position}).`
+      : sweptLocal ? `${positionFact(narrative.search_rows)}, but you` : "You") + ` ranked #${behind.customer} on Google Maps for ${quote(behind.query)}, ${difference} ${difference===1?"place":"places"} behind ${peer.name} (#${behind.position}).`
     : reviewLeader(narrative) && count
     ? `You lead the comparison in Google reviews: ${number.format(count.value)} versus ${number.format(Number(narrative.review_lead_over))} for the closest competitor. You reached #${best.maps.position} on Google Maps for ${quote(best.query)}.`
     : first && second

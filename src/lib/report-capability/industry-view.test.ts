@@ -233,3 +233,23 @@ it("names the largest matched Maps gap and never infers ranks from missing posit
  row.maps.status="not_checked";
  expect(customerOverview(r,[]).lead??"").not.toContain("3 places behind");
 });
+
+it("Rod's: pairs a verified local sweep with a named Maps gap, never fills in missing ranks",()=>{
+ const r=sample(),n=r.customer_narrative!;
+ r.input_manifest.branch_receipt_source="automatic";
+ n.review_lead_over=null;
+ n.search_rows=["repiping","Plumber","drain cleaning","water heater repair","plumbing repair","emergency plumber"].map((term,i)=>{
+   const row=structuredClone(n.search_rows[0]);
+   row.query=term+" Fresno";
+   row.local_pack={...row.local_pack,status:"observed",position:1};
+   row.maps={...row.maps,status:"observed",position:i===0?7:1};
+   return row;
+ });
+ n.industry!.local_leads=[{query:"repiping Fresno",customer:7,position:1,peer_index:1,channel:"maps",evidence_ref:"saved"}];
+ const lead=()=>customerOverview(r,[]).lead??"";
+ expect(lead()).toBe("You were #1 in the local results for all 6 sampled searches, but you ranked #7 on Google Maps for “repiping Fresno”, 6 places behind "+r.gbp_comparison!.rows[1]!.name+" (#1).");
+ n.search_rows[2].local_pack.status="not_checked";
+ expect(lead()).not.toContain("all 6");
+ n.search_rows[2].local_pack={...n.search_rows[2].local_pack,status:"observed",position:2};
+ expect(lead()).not.toContain("all 6");
+});
