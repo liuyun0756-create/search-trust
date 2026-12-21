@@ -1,3 +1,4 @@
+import { pageAction } from './service-page';
 import type {CapabilityReport} from './generated/types';
 
 import { phoneReview } from './phone-review';
@@ -25,8 +26,8 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
  }
  const number=new Intl.NumberFormat('en-US');
  const ranked:{impact:number;card:Card}[]=[];
- function add(impact:number,family:string,title:string,problem:string,importance:string,remedy:string){
-   ranked.push({impact,card:{family,issue:{title,problem,importance,remedy},nextStep:remedy}});
+ function add(impact:number,family:string,title:string,problem:string,importance:string,remedy:string,nextStep=remedy){
+   ranked.push({impact,card:{family,issue:{title,problem,importance,remedy},nextStep}});
  }
  const phone = phoneReview(report);
  if(phone)add(96,'phone_review','Check where both phone numbers ring',phone,
@@ -77,7 +78,7 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
    add(90,'organic_gap','Customers searching for “'+first.query+'” may miss you',
     'Your website was not on the first page of organic results for “'+first.query+'”.'+(others.length?' That page included '+new Intl.ListFormat('en-US').format(others)+'.':''),
     'Searchers can compare the businesses they see before they ever reach your website.',
-    detailed ? 'Update the service page for “'+first.query+'” with the service area and a booking link. '+
+    detailed ? pageAction(report, first.query)+' '+
       (benchmark(first.query) || (first.page_one_peers.length ? 'Compare it with '+first.page_one_peers[0]+' on the first organic page.' : 'Track whether it reaches the first organic page.'))
       : 'Check that the most relevant service page explains what you offer, where you work and how to book.');
  }
@@ -99,12 +100,12 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
      if (count && ranked.length >= 3) break;
      const family = !edge && !count ? "local_edge" : "maps_gap_"+count;
      const action = count === 0
-       ? 'Add the service area and booking options to the page for “'+query+'”.'
+       ? pageAction(report, query)
        : 'Update the services and booking link on your Google Business Profile for “'+query+'”.';
      add(count ? 11 : 75, family, 'A competitor appears higher for “'+query+'”',
        'For “'+query+'”, '+benchmark(query),
        'Customers comparing nearby providers may call a higher listing first.',
-       action+" "+benchmark(query));
+       action, action+" "+benchmark(query));
      count++;
    }
  }

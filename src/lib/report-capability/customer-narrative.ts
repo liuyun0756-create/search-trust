@@ -106,7 +106,7 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   const absent = narrative.search_rows.filter(row => row.organic.status === "not_detected");
   const edge = narrative.search_rows.filter(row => row.local_pack.position === 4 || row.local_pack.position === 5);
   const explanation = report.input_manifest.branch_receipt_source && narrative.industry
-    ? "Local results are the map listings on Google Search. Google Maps is a separate search and can show a different order." : "";
+    ? "Local results show organic positions on Google Search. Ad slots and unidentified entries are excluded. Google Maps is a separate search and can show a different order." : "";
   const mapWins=narrative.industry?absent.filter(r=>r.maps.status==="observed"&&r.maps.position===1):[];
   const first = mapWins.length>=2?"You were #1 on Google Maps for "+list.format(mapWins.map(r=>quote(r.query))):positionFact(narrative.search_rows);
   const positive = strengths(report, narrative);

@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest';
 import fixture from './fixtures/version-matrix/v26.json';
 import {validateCapabilityReport} from './validate';
+import {pageAction} from "./service-page";
 import {industryIssues,industryRows} from './industry-view';
 import {presentationSources} from './presentation/sources';
 import {initialCapabilityRevision} from './revision';
@@ -165,10 +166,32 @@ it('explains the two channels and only contrasts a named zero-reply sample, not 
  r.input_manifest.branch_receipt_source="none";
  n.industry!.replies=["30/30","0/30"];
  const view=()=>customerOverview(r,[]);
+ expect(view().localEdge).toContain("Ad slots and unidentified entries are excluded");
  expect(view().localEdge).toContain("Google Maps is a separate search");
  expect(view().strengths?.join(" ")).toContain(r.gbp_comparison!.rows[1]!.name+" had 0/30");
  n.industry!.replies=["30/30",null];
  expect(view().strengths?.join(" ")).not.toContain("in its sample");
  delete r.input_manifest.branch_receipt_source;
  expect(view().localEdge??"").not.toContain("separate search");
+});
+
+it('references only a unique saved service title on the bound customer site', () => {
+ const r=sample();
+ const site=r.input_manifest.snapshots.find(s=>s.source_kind==="site")!;
+ const saved = (path:string,quote:string) => ({
+   location:"title" as const,path:"/payload/selected_pages/4/deep_snapshot/title",
+   url:"https://example.test/"+path, quote, snapshot_id:site.snapshot_id,sampled_at:site.fetched_at,
+ });
+ const heater=saved("water-heaters-fresno","Water Heater Repair & Replacement Fresno | Plumbing");
+ const pipes=saved("repipes-fresno","Whole House Repipe & Slab Leak Repair Fresno");
+ r.local_entity_coverage={archive_headings_only:false,complete:false,evidence:[heater,pipes],
+   reason:"saved_positive",status:"present",target_city:"Fresno"};
+ expect(pageAction(r,"water heater repair Fresno")).toContain(heater.url);
+ expect(pageAction(r,"repiping Fresno")).toContain(pipes.url);
+ expect(pageAction(r,"drain cleaning Fresno")).toContain("create a dedicated page if missing");
+ for (const change of [{snapshot_id:"wrong"},{url:"https://other.test/repipes-fresno"},
+   {url:pipes.url+"?author=a"},{url:"https://example.test/blog/repipes-fresno"}]) {
+   r.local_entity_coverage.evidence=[{...pipes,...change}];
+   expect(pageAction(r,"repiping Fresno")).not.toContain("https:");
+ }
 });
