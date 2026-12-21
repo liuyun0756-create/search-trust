@@ -54,7 +54,11 @@ export async function enrolled(db,b,beforeEnrollment){
  await rpc(db,'save_v22_business_scope',{p_user_id:owner,p_case_id:caseId,p_expected_revision:0,p_scope:m.business});
  await db.query(`insert into analysis_jobs(id,case_id,job_type,status,current_stage,idempotency_key,created_at,deadline_at)
  values($1,$2,'prospect_report','queued','queued','binding-synthetic',now()-interval '10 seconds',now()+interval '20 minutes')`,[job,caseId]);
- await db.query(`insert into workflow_charges(id,user_id,case_id,workflow_kind,idempotency_key,analysis_job_id,discovery_job_id) values($1,$2,$3,'prospect','binding-synthetic',$1,$1)`,[job,owner,caseId]);
+ // Synthetic branch fixtures observe the listing at evaluated_at. Anchor their
+ // reservation to the same fixture clock, not the later wall clock of the SQL replay.
+ await db.query(`insert into workflow_charges(id,user_id,case_id,workflow_kind,idempotency_key,analysis_job_id,discovery_job_id,created_at)
+ values($1,$2,$3,'prospect','binding-synthetic',$1,$1,coalesce($4::timestamptz,now()))`,
+ [job,owner,caseId,m.identity_inheritance ? m.evaluated_at : null]);
  await db.query(`insert into credit_ledger(user_id,case_id,workflow_charge_id,analysis_job_id,kind,delta,balance_after,idempotency_key) values($1,$2,$3,$3,'prospect_debit',-1,2,'binding-synthetic')`,[owner,caseId,job]);
  if(beforeEnrollment)await beforeEnrollment();
  const envelope={schema_version:'v22_analysis_request_envelope_v1',analyze_request:{case_id:caseId,report_type:'prospect',business_identity:b.old,primary_service:m.business.primary_service,target_market:q.evidence_input.context.target_market,queries:q.evidence_input.context.queries,competitors:q.evidence_input.context.competitors,first_party_snapshots:[]},competitor_discovery:{local_synthetic:true}};

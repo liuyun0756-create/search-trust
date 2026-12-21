@@ -1,4 +1,4 @@
-import { pageAction, type ServiceEvidence } from './service-page';
+import { navigationTarget, pageAction, type ServiceEvidence } from './service-page';
 import type {CapabilityReport,LocalLead} from './generated/types';
 
 import { phoneReview } from './phone-review';
@@ -80,10 +80,13 @@ export function industryIssues(report:CapabilityReport,entries:Card[],site?:Serv
  }
  const absent=n.search_rows.filter(r=>r.organic.status==='not_detected');
  const missed=absent.find(r=>r.maps.status==='not_detected' && r.local_pack.status==='not_detected');
+ const electrical = detailed && missed && /^electrical services\b/i.test(missed.query)
+   ? navigationTarget(report, "electrical", site) : undefined;
  if(missed)add(72,'service_gap','Check coverage for “'+missed.query+'”',
   'You were not seen in Google Maps, local results or the first organic page for “'+missed.query+'” in this sample.',
   'Customers searching for this specific service may see only other providers.',
-  'If you offer this service, make the service name and booking options easy to find on your site and Google profile.');
+  electrical ? 'Verify the '+electrical+' link, then publish a service list and a booking button on that page for “'+missed.query+'”.'
+   : 'If you offer this service, make the service name and booking options easy to find on your site and Google profile.');
  const first=absent.find(r=>r!==missed&&/near me/i.test(r.query)&&r.page_one_peers.length)||absent.find(r=>r!==missed&&r.page_one_peers.length)||absent.find(r=>r!==missed);
  if(first){
    const others=first.page_one_peers.slice(0,3);
@@ -104,6 +107,7 @@ export function industryIssues(report:CapabilityReport,entries:Card[],site?:Serv
     'Review your Google categories against the services you actually provide.');
  }
  const lead=profile.local_leads.find(l=>l.channel==="maps");
+ let sharedHvacQuery: string | undefined;
  if (detailed) {
    let count = 0;
    for (const [query] of gapsByQuery) {
@@ -111,6 +115,8 @@ export function industryIssues(report:CapabilityReport,entries:Card[],site?:Serv
      // Keep higher-priority evidence, and only fill vacant slots with additional terms.
      if (count && ranked.length >= 3) break;
      const family = !edge && !count ? "local_edge" : "maps_gap_"+count;
+     if (!count && first && /^hvac contractor near me$/i.test(first.query) &&
+         /^hvac contractor /i.test(query) && benchmark(first.query)) sharedHvacQuery = query;
      const action = count === 0
        ? pageAction(report, query, site)
        : 'Update the services and booking link on your Google Business Profile for “'+query+'”.';
@@ -150,7 +156,19 @@ export function industryIssues(report:CapabilityReport,entries:Card[],site?:Serv
   gap[1].slice(0,2).join(' and ')+' listed this category. It was not seen on your sampled profile.',
   'A specific category can help customers recognize a service they need.',
   'Only add this category if it accurately describes your business.');
- return ranked.sort((a,b)=>b.impact-a.impact).slice(0,3).map(v=>v.card);
+ const cards = ranked.sort((a,b)=>b.impact-a.impact).slice(0,3).map(v=>v.card);
+ const organic = cards.find(c=>c.family==="organic_gap");
+ const maps = cards.find(c=>c.family===(edge ? "maps_gap_0" : "local_edge"));
+ if (organic && maps && first && sharedHvacQuery) {
+   const path = navigationTarget(report, "hvac", site);
+   const destination = path ? "Verify the "+path+" link and add" : "Add";
+   organic.issue.remedy = destination+" a local HVAC service summary and a booking button to the HVAC page.";
+   maps.issue.remedy = "Link to the same HVAC page from your Google Business Profile.";
+   organic.nextStep = organic.issue.remedy+" "+maps.issue.remedy+
+     " Track “"+first.query+"”: "+benchmark(first.query)+" Track “"+sharedHvacQuery+"”: "+benchmark(sharedHvacQuery);
+   maps.nextStep = "";
+ }
+ return cards;
 }
 
 export function industryRows(report:CapabilityReport){
