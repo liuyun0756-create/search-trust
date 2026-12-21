@@ -70,6 +70,7 @@ export async function POST(
       owner.candidateReport,
       content,
       body.sheet as Sheet,
+      owner.sources,
     ).catch(() => null);
     if (!prepared) return fail(422);
     const { snapshot, preview } = prepared;

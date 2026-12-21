@@ -23,7 +23,8 @@ export function TargetKeywordSetup({industry=false,caseId,scope,preflight,value,
  const savedItems=saved?.settings.schema_version==='v22_planning_settings_v2'&&sameKeywordScope(saved.settings.keyword_scope,scope)?saved.settings.target_keywords:[];
  const limit=industry?10:5;
  const range=industry?"3–10":"3–5";
- const plan=industry?industryPlan(scope,[...preflight.service_candidates.map(s=>s.value),...phrases.map(p=>p.text)]):[];
+ const plan=industry?industryPlan(scope,[...preflight.service_candidates.map(s=>s.value),...phrases.map(p=>p.text)],
+   phrases.filter(p=>p.ref.startsWith('site:line:'))):[];
  const planJSON=JSON.stringify(plan);
  const suggestions=[...plan,...keywordSuggestions(scope,savedItems,phrases)];
  const items=value?.items??[];

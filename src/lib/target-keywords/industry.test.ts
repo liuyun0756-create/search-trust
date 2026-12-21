@@ -55,3 +55,13 @@ it("routes a non-trade service through the existing 3–5 keyword flow even for 
  expect(supportsIndustry({...scope,primary_service:"Garage door supplier"})).toBe(false);
  expect(supportsIndustry({...scope,primary_service:"Heating-and-cooling HVAC"})).toBe(true);
 });
+
+it("reserves slots for Allbritten's additional homepage lines within the keyword limit",()=>{
+ const lines=["electrical services","ventilation services","commercial hvac","electrical services"];
+ const items=industryPlan(scope,["HVAC contractor","plumbing repair"],lines.map((text,i)=>({text,ref:"site:line:"+i})));
+ const queries=items.map(k=>k.query);
+ expect(queries.length).toBeLessThanOrEqual(10);
+ expect(new Set(queries).size).toBe(queries.length);
+ expect(queries).toEqual(expect.arrayContaining(["Plumber Fresno","HVAC contractor Fresno",...lines.slice(0,3).map(s=>s+" Fresno")]));
+ expect(queries).toContain("Plumber near me");
+});

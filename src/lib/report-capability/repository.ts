@@ -1,4 +1,5 @@
 import "server-only";
+import { serviceEvidence } from "./service-page";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canonicalDigest, canonicalJsonText } from "../verified-analysis-v22/digest";
 import { validateReportV22 } from "../report-v22/validate";
@@ -24,6 +25,20 @@ function checkError(error: { code?: string } | null) {
 /** Construct only with the existing server-role client after authenticating the owner. */
 export class CapabilityRepository {
   constructor(private readonly db: SupabaseClient) {}
+
+  // Only after the completed-report entitlement check. Never read live site HTML.
+  async serviceEvidence(report: CapabilityReport) {
+    const manifest = report.input_manifest;
+    const ref = manifest.snapshots.find(s => s.source_kind === "site");
+    if (!ref || ref.case_id !== manifest.case_id) return;
+    const {data, error} = await this.db.from("data_snapshots")
+      .select("pages:normalized_payload->pages")
+      .eq("id", ref.snapshot_id).eq("case_id", manifest.case_id)
+      .eq("source_type", "site").eq("payload_checksum", ref.payload_checksum)
+      .maybeSingle<{pages: unknown}>();
+    if (error || !data) return serviceEvidence([]);
+    return serviceEvidence(data.pages);
+  }
 
   async listCompletedReports(userId: string) {
     const { data, error } = await this.db.rpc("list_v22_completed_capability_reports", { p_user_id: userId });

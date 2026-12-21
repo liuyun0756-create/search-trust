@@ -1,5 +1,7 @@
 import type { CapabilityReport, CustomerNarrative, SearchPosition } from "./generated/types";
 
+import { mapsGaps } from "./industry-view";
+
 const number = new Intl.NumberFormat("en-US");
 const list = new Intl.ListFormat("en-US");
 const quote = (value: string) => `“${value}”`;
@@ -123,7 +125,17 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
     ? `your ${number.format(count.value)} reviews led the comparable sample` : "";
   const second = gap || advantage;
   const best = topMaps(narrative)[0];
-  const lead = reviewLeader(narrative) && count
+  const behind = mapsGaps(report).values().next().value;
+  const peer = behind && report.gbp_comparison?.rows[behind.peer_index];
+  const difference = behind ? behind.customer - behind.position : 0;
+  const sweptLocal = narrative.search_rows.length > 1 && narrative.search_rows.every(
+    row => row.local_pack.status === "observed" && row.local_pack.position === 1,
+  );
+  const lead = behind && peer
+    ? (reviewLeader(narrative) && count
+      ? `You lead in Google reviews (${number.format(count.value)} vs. ${number.format(Number(narrative.review_lead_over))} for the closest competitor), but you`
+      : sweptLocal ? `${positionFact(narrative.search_rows)}, but you` : "You") + ` ranked #${behind.customer} on Google Maps for ${quote(behind.query)}, ${difference} ${difference===1?"place":"places"} behind ${peer.name} (#${behind.position}).`
+    : reviewLeader(narrative) && count
     ? `You lead the comparison in Google reviews: ${number.format(count.value)} versus ${number.format(Number(narrative.review_lead_over))} for the closest competitor. You reached #${best.maps.position} on Google Maps for ${quote(best.query)}.`
     : first && second
     ? (mapWins.length===absent.length && mapWins.length===2?first+", yet your site did not appear on the first page of organic results for either search.":`${first}, and ${second}.`) : first ? `${first}.`

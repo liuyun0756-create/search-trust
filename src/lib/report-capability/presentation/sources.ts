@@ -56,6 +56,7 @@ function credential(report: CapabilityReport) {
 export function presentationSources(
   report: CapabilityReport,
   revision: DeliveryRevision,
+  site?: import("../service-page").ServiceEvidence,
 ) {
   const n = report.customer_narrative;
   if (!supportsPresentation(report.schema_version) || !n)
@@ -65,6 +66,7 @@ export function presentationSources(
     report,
     clientActionIds(report, revision).map((id) => ({ id })),
     (id) => families.push(id),
+    site,
   );
   const sources: Source[] = [
     { id: "title", kind: "title", text: [view.title] },

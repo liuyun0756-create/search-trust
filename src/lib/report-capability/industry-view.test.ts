@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import fixture from './fixtures/version-matrix/v26.json';
 import {validateCapabilityReport} from './validate';
-import {pageAction} from "./service-page";
+import {pageAction,serviceEvidence} from "./service-page";
 import {industryIssues,industryRows} from './industry-view';
 import {presentationSources} from './presentation/sources';
 import {initialCapabilityRevision} from './revision';
@@ -124,6 +124,13 @@ it('keeps the Allbritten observation scoped to the dial links in the saved sampl
  r.limitations=['Phone check: call links on 43 sampled pages dial +15596010833; Google lists +15592924919. One may be a tracking number. Verify that both reach your business.'];
  const card=()=>industryIssues(r,[]).find(i=>i.family==='phone_review');
  expect(card()?.issue.problem).toContain('43 sampled pages');
+ r.input_manifest.branch_receipt_source="none";
+ const n=r.customer_narrative!, row=n.search_rows[0];
+ n.search_rows=[row];row.query="HVAC contractor Fresno";
+ row.maps={...row.maps,status:"observed",position:1};
+ expect(card()?.issue.importance).toContain('#1 on Google Maps for “HVAC contractor Fresno”');
+ row.maps.status="not_checked";
+ expect(card()?.issue.importance).not.toContain('#1');
  r.limitations[0]+=' Extra arbitrary text.';
  expect(card()).toBeUndefined();
  r.limitations=['No applicable observation.'];
@@ -194,4 +201,55 @@ it('references only a unique saved service title on the bound customer site', ()
    r.local_entity_coverage.evidence=[{...pipes,...change}];
    expect(pageAction(r,"repiping Fresno")).not.toContain("https:");
  }
+});
+
+it("Allbritten: prefers the linked plumbing repair service, never a hiring page or article",()=>{
+ const r=sample();
+ const site=r.input_manifest.snapshots.find(s=>s.source_kind==="site")!;
+ const base="https://allbritten.com/";
+ r.input_manifest.business.site_url=base;
+ const path="plumbing-repair/";
+ const row={location:"title" as const,path:"/payload/selected_pages/1/deep_snapshot/title",quote:"Plumber Fresno | Allbritten",snapshot_id:site.snapshot_id,sampled_at:site.fetched_at};
+ for(const slug of ["career/plumber","careers/plumber","jobs/plumber","employment/plumber","blog/plumber","news/plumber","plumber-jobs"]){
+   r.local_entity_coverage={archive_headings_only:false,complete:false,evidence:[{...row,url:base+slug}],reason:"saved_positive",status:"present",target_city:"Fresno"};
+   expect(pageAction(r,"Plumber Fresno")).not.toContain("https:");
+ }
+ const home={url:base,page_type:"home",status_code:200,internal_links:[base+"plumbing/",base+path,base+"career/plumber","https://other.test/plumbing-repair/"]};
+ expect(pageAction(r,"Plumber Fresno",serviceEvidence([home]))).toContain(base+path);
+ const hvac=serviceEvidence([{...home,internal_links:[base+"heating/",base+"air-conditioning/"]}]);
+ expect(pageAction(r,"HVAC contractor near me",hvac)).toContain(base+"heating/ and "+base+"air-conditioning/");
+ for(const h1 of ["Plumbing Jobs","Careers at Allbritten"]){
+   const data=serviceEvidence([home,{url:base+path,h1,status_code:200}]);
+   expect(pageAction(r,"plumbing repair Fresno",data)).not.toContain("https:");
+ }
+});
+
+it("names the largest matched Maps gap and never infers ranks from missing positions",()=>{
+ const r=sample(),n=r.customer_narrative!,row=n.search_rows[0];
+ r.input_manifest.branch_receipt_source="none";
+ row.query="Plumber Fresno";row.maps={...row.maps,status:"observed",position:4};
+ n.industry!.local_leads=[{query:row.query,customer:4,position:1,peer_index:1,channel:"maps",evidence_ref:"saved"}];
+ expect(customerOverview(r,[]).lead).toContain('“Plumber Fresno”, 3 places behind '+r.gbp_comparison!.rows[1]!.name+' (#1)');
+ row.maps.status="not_checked";
+ expect(customerOverview(r,[]).lead??"").not.toContain("3 places behind");
+});
+
+it("Rod's: pairs a verified local sweep with a named Maps gap, never fills in missing ranks",()=>{
+ const r=sample(),n=r.customer_narrative!;
+ r.input_manifest.branch_receipt_source="automatic";
+ n.review_lead_over=null;
+ n.search_rows=["repiping","Plumber","drain cleaning","water heater repair","plumbing repair","emergency plumber"].map((term,i)=>{
+   const row=structuredClone(n.search_rows[0]);
+   row.query=term+" Fresno";
+   row.local_pack={...row.local_pack,status:"observed",position:1};
+   row.maps={...row.maps,status:"observed",position:i===0?7:1};
+   return row;
+ });
+ n.industry!.local_leads=[{query:"repiping Fresno",customer:7,position:1,peer_index:1,channel:"maps",evidence_ref:"saved"}];
+ const lead=()=>customerOverview(r,[]).lead??"";
+ expect(lead()).toBe("You were #1 in the local results for all 6 sampled searches, but you ranked #7 on Google Maps for “repiping Fresno”, 6 places behind "+r.gbp_comparison!.rows[1]!.name+" (#1).");
+ n.search_rows[2].local_pack.status="not_checked";
+ expect(lead()).not.toContain("all 6");
+ n.search_rows[2].local_pack={...n.search_rows[2].local_pack,status:"observed",position:2};
+ expect(lead()).not.toContain("all 6");
 });
