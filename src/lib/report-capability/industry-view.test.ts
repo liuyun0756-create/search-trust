@@ -124,6 +124,13 @@ it('keeps the Allbritten observation scoped to the dial links in the saved sampl
  r.limitations=['Phone check: call links on 43 sampled pages dial +15596010833; Google lists +15592924919. One may be a tracking number. Verify that both reach your business.'];
  const card=()=>industryIssues(r,[]).find(i=>i.family==='phone_review');
  expect(card()?.issue.problem).toContain('43 sampled pages');
+ r.input_manifest.branch_receipt_source="none";
+ const n=r.customer_narrative!, row=n.search_rows[0];
+ n.search_rows=[row];row.query="HVAC contractor Fresno";
+ row.maps={...row.maps,status:"observed",position:1};
+ expect(card()?.issue.importance).toContain('#1 on Google Maps for “HVAC contractor Fresno”');
+ row.maps.status="not_checked";
+ expect(card()?.issue.importance).not.toContain('#1');
  r.limitations[0]+=' Extra arbitrary text.';
  expect(card()).toBeUndefined();
  r.limitations=['No applicable observation.'];

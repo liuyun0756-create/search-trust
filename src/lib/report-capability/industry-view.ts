@@ -37,9 +37,14 @@ export function industryIssues(report:CapabilityReport,entries:Card[],site?:Serv
    ranked.push({impact,card:{family,issue:{title,problem,importance,remedy},nextStep}});
  }
  const phone = phoneReview(report);
- if(phone)add(96,'phone_review','Check where both phone numbers ring',phone,
-   'One may be a tracking number, but a misdirected call could cost you a booking.',
-   'Call both numbers and confirm they reach your business before changing either listing.');
+ if(phone){
+   const top=detailed && n.search_rows.find(row=>row.maps.status==="observed" && row.maps.position===1);
+   add(96,'phone_review','Check where both phone numbers ring',phone,
+     top ? 'At #1 on Google Maps for “'+top.query+'”, you could lose bookings if a tracking number routes calls to the wrong desk.'
+       : 'One may be a tracking number, but a misdirected call could cost you a booking.',
+     top ? 'Test calls from the website and Google listing, document where each rings and fix any misrouting.'
+       : 'Call both numbers and confirm they reach your business before changing either listing.');
+ }
  const hours = hoursDifference(report);
  if(hours)add(97,'align_public_gbp','Your opening hours disagree',hours,
    'Customers may call when no one is available or skip a call you could take.',
