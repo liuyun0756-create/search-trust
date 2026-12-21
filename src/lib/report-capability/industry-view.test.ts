@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest';
 import fixture from './fixtures/version-matrix/v26.json';
 import {validateCapabilityReport} from './validate';
+import {pageAction} from "./service-page";
 import {industryIssues,industryRows} from './industry-view';
 import {presentationSources} from './presentation/sources';
 import {initialCapabilityRevision} from './revision';
@@ -127,4 +128,70 @@ it('keeps the Allbritten observation scoped to the dial links in the saved sampl
  expect(card()).toBeUndefined();
  r.limitations=['No applicable observation.'];
  expect(card()).toBeUndefined();
+});
+
+it('fills vacant slots with distinct, largest matched Maps gaps and names the work',()=>{
+ const r=sample(), n=r.customer_narrative!, industry=n.industry!;
+ r.input_manifest.branch_receipt_source="none";
+ const names=r.gbp_comparison!.rows;
+ const terms=["drain cleaning Fresno","repiping Fresno","water heater repair Fresno","Plumber Fresno"];
+ n.search_rows=terms.map((query,i)=>{
+   const row=structuredClone(n.search_rows[0]);
+   row.query=query;
+   row.maps={...row.maps,position:[2,7,10,8][i],status:"observed"};
+   row.local_pack={...row.local_pack,position:2,status:"observed"};
+   row.organic={...row.organic,position:i===2?null:3,status:i===2?"not_detected":"observed"};
+   return row;
+ });
+ industry.local_leads=[0,1,2,3,1].map((i,j)=>({
+   query:terms[i],channel:"maps",peer_index:1,position:[1,1,4,2,5][j],
+   customer:n.search_rows[i].maps.position!,evidence_ref:"saved-position",
+ }));
+ const cards=industryIssues(r,[]);
+ expect(cards.map(c=>c.issue.title)).toEqual([
+   expect.stringContaining(terms[2]),expect.stringContaining(terms[1]),expect.stringContaining(terms[3]),
+ ]);
+ expect(new Set(cards.map(c=>c.family)).size).toBe(3);
+ for (const c of cards) {
+   expect(c.nextStep).not.toMatch(/^Check /);
+   expect(c.nextStep).toContain(names[1]!.name);
+   expect(c.nextStep).toMatch(/#\d+ on Google Maps; you ranked #\d+\./);
+ }
+ industry.local_leads=industry.local_leads.slice(1,2);
+ expect(industryIssues(r,[]).filter(c=>c.issue.title.includes(terms[1]))).toHaveLength(1);
+});
+
+it('explains the two channels and only contrasts a named zero-reply sample, not missing data',()=>{
+ const r=sample(), n=r.customer_narrative!;
+ r.input_manifest.branch_receipt_source="none";
+ n.industry!.replies=["30/30","0/30"];
+ const view=()=>customerOverview(r,[]);
+ expect(view().localEdge).toContain("Ad slots and unidentified entries are excluded");
+ expect(view().localEdge).toContain("Google Maps is a separate search");
+ expect(view().strengths?.join(" ")).toContain(r.gbp_comparison!.rows[1]!.name+" had 0/30");
+ n.industry!.replies=["30/30",null];
+ expect(view().strengths?.join(" ")).not.toContain("in its sample");
+ delete r.input_manifest.branch_receipt_source;
+ expect(view().localEdge??"").not.toContain("separate search");
+});
+
+it('references only a unique saved service title on the bound customer site', () => {
+ const r=sample();
+ const site=r.input_manifest.snapshots.find(s=>s.source_kind==="site")!;
+ const saved = (path:string,quote:string) => ({
+   location:"title" as const,path:"/payload/selected_pages/4/deep_snapshot/title",
+   url:"https://example.test/"+path, quote, snapshot_id:site.snapshot_id,sampled_at:site.fetched_at,
+ });
+ const heater=saved("water-heaters-fresno","Water Heater Repair & Replacement Fresno | Plumbing");
+ const pipes=saved("repipes-fresno","Whole House Repipe & Slab Leak Repair Fresno");
+ r.local_entity_coverage={archive_headings_only:false,complete:false,evidence:[heater,pipes],
+   reason:"saved_positive",status:"present",target_city:"Fresno"};
+ expect(pageAction(r,"water heater repair Fresno")).toContain(heater.url);
+ expect(pageAction(r,"repiping Fresno")).toContain(pipes.url);
+ expect(pageAction(r,"drain cleaning Fresno")).toContain("create a dedicated page if missing");
+ for (const change of [{snapshot_id:"wrong"},{url:"https://other.test/repipes-fresno"},
+   {url:pipes.url+"?author=a"},{url:"https://example.test/blog/repipes-fresno"}]) {
+   r.local_entity_coverage.evidence=[{...pipes,...change}];
+   expect(pageAction(r,"repiping Fresno")).not.toContain("https:");
+ }
 });

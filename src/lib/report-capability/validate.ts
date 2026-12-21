@@ -50,6 +50,10 @@ function manifestLayout(m: AnalysisInputManifest): AnalysisInputManifest {
 
 function manifestValid(bound: AnalysisInputManifest) {
   const inheritance = bound.identity_inheritance;
+  if (Object.hasOwn(bound, "branch_receipt_source") && (
+    bound.schema_version !== INDUSTRY_REPORT_MANIFEST || !bound.branch_receipt_source ||
+    (bound.branch_receipt_source === "none") === Boolean(inheritance)
+  )) return false;
   const customerVersion = customerReportVersion(bound.ruleset_version);
   const v23 = !!customerVersion;
   const reviewsSource = bound.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3");
@@ -140,6 +144,15 @@ export function validateCapabilityReport(value: unknown): CapabilityValidation {
     const reviews = value.input_manifest.ruleset_version === "v22_capability_public_v22"
       || (v23 && value.input_manifest.snapshots.some(s=>s.source_kind === "public_gbp" && s.schema_version === "customer_public_gbp_snapshot_v3"));
     const industry = value.customer_narrative?.industry;
+    const source = value.input_manifest.branch_receipt_source;
+    const kind = value.customer_narrative?.customer_profile.match_kind;
+    if (kind === "automatic" && source !== "automatic") return invalid;
+    if (source && kind !== "unresolved") {
+      const expected = value.input_manifest.execution_type === "public_reassessment" ? "human_confirmed"
+        : inheritance?.branch !== "retained" ? "machine_matched"
+        : source === "automatic" ? "automatic" : "human_confirmed";
+      if (kind !== expected) return invalid;
+    }
     if ((value.schema_version === INDUSTRY_REPORT_SCHEMA) !== Boolean(industry) ||
         (!industry && (value.input_manifest.keyword_queries?.length ?? 0)>5))return invalid;
     if(industry?.map_observations.some(lead=>{

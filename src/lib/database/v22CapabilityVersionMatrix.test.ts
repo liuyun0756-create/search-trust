@@ -62,7 +62,7 @@ async function expectRejected(db:Database, run:() => Promise<unknown>, code:stri
   }
 }
 
-async function lifecycle(db:Database, original:Fixture, version:Version) {
+async function lifecycle(db:Database, original:Fixture, version:Version, withProvenance=false) {
   const now = Date.now();
   const data = retime(original, now - 60_000 - Date.parse(original.manifest.evaluated_at));
   const {manifest:m, request:q, report, review} = data;
@@ -94,6 +94,9 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
     if (proof) {
       const reason = "The owner confirmed the selected synthetic profile";
       const evidence = {
+        ...(withProvenance ? {receipt_source:"automatic",auto_policy:"unique_cid_domain_v1",
+          auto_market:q.evidence_input.context.target_market,preflight_id:proof.source_identity_version_id,
+          gbp_website_url:"https://"+q.business_identity.normalized_domain+"/"} : {}),
         domain:q.business_identity.normalized_domain, branch_ref:q.business_identity.selected_branch_ref,
         entity_keys:{cid:q.business_identity.selected_branch_ref}, public_gbp_url:q.business_identity.public_gbp_url,
         observed_at:m.evaluated_at, expires_at:new Date(now+300_000).toISOString(),
@@ -108,6 +111,15 @@ async function lifecycle(db:Database, original:Fixture, version:Version) {
       proof.source_identity_checksum = checksum;
       proof.source_revision = 1;
       proof.confirmed_at = proof.confirmed_at.replace(/\.(\d{3})Z$/,(_,ms:string) => `.${ms}000Z`);
+    }
+    if (withProvenance) {
+      const branch_receipt_source = m.identity_inheritance ? "automatic" : "none";
+      Object.assign(m, {branch_receipt_source});
+      if (m.identity_inheritance) {
+        const narrative = Reflect.get(report, "customer_narrative");
+        Object.assign(narrative.customer_profile, {match_kind:"automatic"});
+      }
+      Object.assign(review.report.input_manifest, {branch_receipt_source});
     }
     Object.assign(m,sealed(m));
     bindReport(report,m);
@@ -274,6 +286,10 @@ it("runs both real SQL lifecycles for every active registry version", async () =
       await db.exec("begin");
       try {
         await lifecycle(db,fixture,registered);
+        if (registered.report_version === "2.2.20") {
+          await db.exec("rollback; begin");
+          await lifecycle(db,fixture,registered,true);
+        }
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : "Unexpected database failure";
         const location = typeof cause === "object" && cause !== null && "where" in cause ? String(cause.where) : "";

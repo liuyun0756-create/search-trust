@@ -55,8 +55,15 @@ function strengths(report: CapabilityReport, narrative: CustomerNarrative) {
     }
   }
   const responses=narrative.industry?.replies[0]?.split("/").map(Number);
-  if(responses && responses[0]===responses[1] && responses[1]>=5)
-    values.push("All "+responses[1]+" reviews in the sample had a visible owner reply.");
+  if(responses && responses[0]===responses[1] && responses[1]>=5) {
+    const peerIndex = narrative.industry?.replies.findIndex((value, i) =>
+      i > 0 && /^0\/[1-9]\d*$/.test(value ?? "") && Number(value?.split("/")[1]) >= 5) ?? -1;
+    const peer = report.gbp_comparison?.rows[peerIndex];
+    const advantage = "All "+responses[1]+" reviews in your sample had a visible owner reply.";
+    values.push(report.input_manifest.branch_receipt_source && peer && narrative.industry
+      ? advantage+" "+peer.name+" had "+narrative.industry.replies[peerIndex]+" visible replies in its sample. Keep responding to show prospective customers they can expect a reply."
+      : "All "+responses[1]+" reviews in the sample had a visible owner reply.");
+  }
   const rating = narrative.customer_profile.rating;
   const counts = narrative.customer_profile.review_count;
   if (counts && narrative.review_lead_over != null) {
@@ -98,6 +105,8 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
   });
   const absent = narrative.search_rows.filter(row => row.organic.status === "not_detected");
   const edge = narrative.search_rows.filter(row => row.local_pack.position === 4 || row.local_pack.position === 5);
+  const explanation = report.input_manifest.branch_receipt_source && narrative.industry
+    ? "Local results show organic positions on Google Search. Ad slots and unidentified entries are excluded. Google Maps is a separate search and can show a different order." : "";
   const mapWins=narrative.industry?absent.filter(r=>r.maps.status==="observed"&&r.maps.position===1):[];
   const first = mapWins.length>=2?"You were #1 on Google Maps for "+list.format(mapWins.map(r=>quote(r.query))):positionFact(narrative.search_rows);
   const positive = strengths(report, narrative);
@@ -124,7 +133,8 @@ export function narrativeCopy(report: CapabilityReport, narrative: CustomerNarra
     ...(lead ? { lead } : {}),
     ...(positive.length ? { strengths: positive } : {}),
     ...(rows.length ? { positions: rows } : {}),
-    ...(edge.length ? { localEdge: `You were just outside the top three in the sampled local results for ${list.format(edge.map(row => quote(row.query)))}.` } : {}),
+    ...(edge.length || explanation ? { localEdge: [explanation, edge.length
+      ? `You were just outside the top three in the sampled local results for ${list.format(edge.map(row => quote(row.query)))}.` : ""].filter(Boolean).join(" ") } : {}),
     profileScope: narrative.customer_profile.rating?.value_source === "maps" || count?.value_source === "maps"
       ? "Google Maps sample · matched business listing"
       : count || narrative.customer_profile.rating ? "Matched Google business profile · saved sample" : null,
