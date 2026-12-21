@@ -1,25 +1,32 @@
-import { pageAction } from './service-page';
-import type {CapabilityReport} from './generated/types';
+import { pageAction, type ServiceEvidence } from './service-page';
+import type {CapabilityReport,LocalLead} from './generated/types';
 
 import { phoneReview } from './phone-review';
 import { hoursDifference } from './industry-hours';
 
 type Card={family:string;issue:{title:string;problem:string;importance:string;remedy:string};nextStep:string};
 
-export function industryIssues(report:CapabilityReport,entries:Card[]){
+export function mapsGaps(report:CapabilityReport){
  const n=report.customer_narrative, profile=n?.industry;
- if(!n||!profile)return entries;
  const peers=report.gbp_comparison?.rows??[];
- // This immutable field distinguishes new inputs from pre-change delivery sources.
- const detailed = Boolean(report.input_manifest.branch_receipt_source);
- const gapsByQuery = new Map<string, (typeof profile.local_leads)[number]>();
- if (detailed) {
+ const gapsByQuery = new Map<string,LocalLead>();
+ if (n && profile && report.input_manifest.branch_receipt_source) {
    const sorted = profile.local_leads.filter(l => l.channel === "maps" && l.peer_index > 0 &&
      peers[l.peer_index] && l.customer > l.position && n.search_rows.some(r =>
        r.query === l.query && r.maps.status === "observed" && r.maps.position === l.customer))
      .sort((a,b) => (b.customer-b.position)-(a.customer-a.position) || a.position-b.position);
    for (const lead of sorted) if (!gapsByQuery.has(lead.query)) gapsByQuery.set(lead.query, lead);
  }
+ return gapsByQuery;
+}
+
+export function industryIssues(report:CapabilityReport,entries:Card[],site?:ServiceEvidence){
+ const n=report.customer_narrative, profile=n?.industry;
+ if(!n||!profile)return entries;
+ const peers=report.gbp_comparison?.rows??[];
+ // This immutable field distinguishes new inputs from pre-change delivery sources.
+ const detailed = Boolean(report.input_manifest.branch_receipt_source);
+ const gapsByQuery = mapsGaps(report);
  function benchmark(query:string) {
    const lead = gapsByQuery.get(query);
    return lead ? peers[lead.peer_index].name+" ranked #"+lead.position+" on Google Maps; you ranked #"+lead.customer+"." : "";
@@ -78,7 +85,7 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
    add(90,'organic_gap','Customers searching for “'+first.query+'” may miss you',
     'Your website was not on the first page of organic results for “'+first.query+'”.'+(others.length?' That page included '+new Intl.ListFormat('en-US').format(others)+'.':''),
     'Searchers can compare the businesses they see before they ever reach your website.',
-    detailed ? pageAction(report, first.query)+' '+
+    detailed ? pageAction(report, first.query, site)+' '+
       (benchmark(first.query) || (first.page_one_peers.length ? 'Compare it with '+first.page_one_peers[0]+' on the first organic page.' : 'Track whether it reaches the first organic page.'))
       : 'Check that the most relevant service page explains what you offer, where you work and how to book.');
  }
@@ -100,7 +107,7 @@ export function industryIssues(report:CapabilityReport,entries:Card[]){
      if (count && ranked.length >= 3) break;
      const family = !edge && !count ? "local_edge" : "maps_gap_"+count;
      const action = count === 0
-       ? pageAction(report, query)
+       ? pageAction(report, query, site)
        : 'Update the services and booking link on your Google Business Profile for “'+query+'”.';
      add(count ? 11 : 75, family, 'A competitor appears higher for “'+query+'”',
        'For “'+query+'”, '+benchmark(query),

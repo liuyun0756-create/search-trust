@@ -30,10 +30,11 @@ export async function preparePresentation(
   report: CapabilityReport,
   content: DeliveryRevision,
   sheet: Sheet,
+  ownerSources?: ReturnType<typeof presentationSources>,
 ) {
   if (!validateDeliveryRevision(content, report))
     throw Error("INVALID_CONTENT");
-  const sources = presentationSources(report, content);
+  const sources = ownerSources ?? presentationSources(report, content);
   if (
     !validSheet(sources, sheet) ||
     Buffer.byteLength(JSON.stringify(sheet.edits)) > 90000

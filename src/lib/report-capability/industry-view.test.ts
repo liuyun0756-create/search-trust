@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import fixture from './fixtures/version-matrix/v26.json';
 import {validateCapabilityReport} from './validate';
-import {pageAction} from "./service-page";
+import {pageAction,serviceEvidence} from "./service-page";
 import {industryIssues,industryRows} from './industry-view';
 import {presentationSources} from './presentation/sources';
 import {initialCapabilityRevision} from './revision';
@@ -194,4 +194,35 @@ it('references only a unique saved service title on the bound customer site', ()
    r.local_entity_coverage.evidence=[{...pipes,...change}];
    expect(pageAction(r,"repiping Fresno")).not.toContain("https:");
  }
+});
+
+it("Allbritten: prefers the linked plumbing repair service, never a hiring page or article",()=>{
+ const r=sample();
+ const site=r.input_manifest.snapshots.find(s=>s.source_kind==="site")!;
+ const base="https://allbritten.com/";
+ r.input_manifest.business.site_url=base;
+ const path="plumbing-repair/";
+ const row={location:"title" as const,path:"/payload/selected_pages/1/deep_snapshot/title",quote:"Plumber Fresno | Allbritten",snapshot_id:site.snapshot_id,sampled_at:site.fetched_at};
+ for(const slug of ["career/plumber","careers/plumber","jobs/plumber","employment/plumber","blog/plumber","news/plumber","plumber-jobs"]){
+   r.local_entity_coverage={archive_headings_only:false,complete:false,evidence:[{...row,url:base+slug}],reason:"saved_positive",status:"present",target_city:"Fresno"};
+   expect(pageAction(r,"Plumber Fresno")).not.toContain("https:");
+ }
+ const home={url:base,page_type:"home",status_code:200,internal_links:[base+"plumbing/",base+path,base+"career/plumber","https://other.test/plumbing-repair/"]};
+ expect(pageAction(r,"Plumber Fresno",serviceEvidence([home]))).toContain(base+path);
+ const hvac=serviceEvidence([{...home,internal_links:[base+"heating/",base+"air-conditioning/"]}]);
+ expect(pageAction(r,"HVAC contractor near me",hvac)).toContain(base+"heating/ and "+base+"air-conditioning/");
+ for(const h1 of ["Plumbing Jobs","Careers at Allbritten"]){
+   const data=serviceEvidence([home,{url:base+path,h1,status_code:200}]);
+   expect(pageAction(r,"plumbing repair Fresno",data)).not.toContain("https:");
+ }
+});
+
+it("names the largest matched Maps gap and never infers ranks from missing positions",()=>{
+ const r=sample(),n=r.customer_narrative!,row=n.search_rows[0];
+ r.input_manifest.branch_receipt_source="none";
+ row.query="Plumber Fresno";row.maps={...row.maps,status:"observed",position:4};
+ n.industry!.local_leads=[{query:row.query,customer:4,position:1,peer_index:1,channel:"maps",evidence_ref:"saved"}];
+ expect(customerOverview(r,[]).lead).toContain('“Plumber Fresno”, 3 places behind '+r.gbp_comparison!.rows[1]!.name+' (#1)');
+ row.maps.status="not_checked";
+ expect(customerOverview(r,[]).lead??"").not.toContain("3 places behind");
 });

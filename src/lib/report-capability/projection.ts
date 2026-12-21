@@ -44,13 +44,13 @@ function rationale(report: CapabilityReport, action: DeliveryRevision["actions"]
 }
 
 /** Shared reading/export input. Caller validates and selects the approved revision. */
-export function projectCapabilityReport(report: CapabilityReport, approved?: DeliveryRevision, clientOnly=false) {
+export function projectCapabilityReport(report: CapabilityReport, approved?: DeliveryRevision, clientOnly=false, site?: import("./service-page").ServiceEvidence) {
   if (!validateCapabilityReport(report).ok) throw new Error("Valid report required");
   if (approved && (approved.status !== "approved" || !validateDeliveryRevision(approved, report))) throw new Error("Approved revision required");
   const visibleIds=clientActionIds(report,approved);
   const actions=(approved?.actions ?? report.actions).filter(a=>!clientOnly || visibleIds.includes(a.id));
   const v23 = isCustomerReport(report.schema_version);
-  const overview = v23 ? customerOverview(report, actions.filter(action => visibleIds.includes(action.id))) : undefined;
+  const overview = v23 ? customerOverview(report, actions.filter(action => visibleIds.includes(action.id)), undefined, site) : undefined;
   const compact = clientOnly && v23;
   return {
     ...(!clientOnly && report.customer_narrative ? { narrativeDetails: report.customer_narrative } : {}),
