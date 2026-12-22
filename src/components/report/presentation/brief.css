@@ -40,6 +40,10 @@
   gap: 8px;
   border-bottom: 1px solid var(--line);
 }
+.brief2 header b {
+  flex-shrink: 0;
+  max-width: 38%;
+}
 .brief2 header small {
   text-align: right;
   margin-left: auto;
@@ -190,8 +194,8 @@
   position: absolute;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  width: 24px;
-  line-height: 22px;
+  width: 22px;
+  line-height: 20px;
   border: 1px solid var(--green);
   background: white;
 }
@@ -259,12 +263,28 @@
     line-height: 17px;
   }
   .brief2 .track span + b {
-    top: -9px;
+    top: -10px;
   }
   .brief2 .track span ~ b:last-child {
-    top: 9px;
+    top: 10px;
   }
   .brief2 .track {
     margin: 0 10px;
+  }
+}
+@container (max-width: 540px) {
+  .brief2 header {
+    flex-wrap: wrap;
+  }
+  .brief2 header img {
+    flex-shrink: 0;
+    max-height: 32px;
+  }
+  .brief2 header b {
+    max-width: 75%;
+  }
+  .brief2 header small {
+    flex-basis: 100%;
+    text-align: left;
   }
 }
