@@ -75,7 +75,7 @@ for(const scenario of ["retry", "refresh", "expiry"])test("automatic profile sav
     await expect(start).toBeDisabled();
     await page.getByRole("button",{name:"Retry save"}).click();
   }
-  const saved=page.getByText(/Google profile saved automatically/);
+  const saved=page.getByText(/Matched to this Google profile/);
   await expect(saved).toBeVisible();
   await expect(page.getByRole("region",{name:"Google Business Profile"})).not.toContainText(/Revision|Valid until|No visit or operating model/i);
   await expect(start).toBeEnabled();
@@ -91,6 +91,7 @@ for(const scenario of ["retry", "refresh", "expiry"])test("automatic profile sav
   }
   await page.reload();
   await expect(saved).toBeVisible();
+  await page.getByText("Not this business?").click();
   await page.getByRole("button",{name:"Continue without customer reviews"}).click();
   await page.reload();
   await expect(page.getByText(/this report won’t include customer reviews/)).toBeVisible();

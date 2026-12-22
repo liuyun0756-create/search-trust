@@ -4,7 +4,7 @@ import type { WorkspaceStage } from "@/lib/preflight-v22";
 
 export const ANALYSIS_STEP = "Review and start analysis";
 
-const steps = [
+const legacy = [
   { label: "Scope", detail: "Choose the work and website" },
   { label: "Business", detail: "Confirm the public identity" },
   { label: ANALYSIS_STEP, mobileLabel: "Analysis", detail: "Uses 1 credit" },
@@ -18,14 +18,18 @@ function activeIndex(stage: WorkspaceStage) {
   return 3;
 }
 
-export function NewCaseStepper({ stage }: { stage: WorkspaceStage }) {
-  const current = activeIndex(stage);
+export function NewCaseStepper({ stage, compact=false }: { stage: WorkspaceStage; compact?:boolean }) {
+  const steps = compact ? [
+    {label:"Website",detail:"Free public check"},
+    {label:"Confirm and start",detail:"Uses 1 credit"},
+  ] : legacy;
+  const current = Math.min(activeIndex(stage),steps.length-1);
   return (
     <nav aria-label="New Case progress" className="border-b border-[#e3eae2] px-5 py-5 lg:border-b-0 lg:px-0 lg:py-0">
       <div className="mb-4 flex items-center justify-between lg:mb-9 lg:block">
         <p className="text-[10px] font-semibold text-[#8b998d] lg:mt-2">Step {current + 1} of {steps.length}</p>
       </div>
-      <ol className="grid grid-cols-4 gap-2 lg:block lg:space-y-0">
+      <ol className={compact?"grid grid-cols-2 gap-2 lg:block":"grid grid-cols-4 gap-2 lg:block lg:space-y-0"}>
         {steps.map((step, index) => {
           const complete = index < current;
           const active = index === current;
@@ -47,7 +51,7 @@ export function NewCaseStepper({ stage }: { stage: WorkspaceStage }) {
                 </span>
               </div>
               <span className={`mt-2 block h-0.5 rounded-full lg:hidden ${complete || active ? "bg-[#67a16e]" : "bg-[#e3eae2]"}`} />
-              <span className={`mt-1 block truncate text-[9px] font-semibold lg:hidden ${active ? "text-[#26432e]" : complete ? "text-[#617b65]" : "text-[#9aa79a]"}`}>{"mobileLabel" in step ? step.mobileLabel : step.label}</span>
+              <span className={`mt-1 block truncate text-[9px] font-semibold lg:hidden ${active ? "text-[#26432e]" : complete ? "text-[#617b65]" : "text-[#9aa79a]"}`}>{"mobileLabel" in step && typeof step.mobileLabel==="string" ? step.mobileLabel : step.label}</span>
             </li>
           );
         })}

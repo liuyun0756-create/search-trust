@@ -38,7 +38,7 @@ async function check(page:Page, sample:typeof fresno|typeof conflicts[number], c
   await expect(model).toHaveValue("");
   await model.selectOption("service_area");
  }
- await page.getByRole("button",{name:/Continue with this scope/}).click();
+ if(chooseModel || "entered" in sample) await page.getByRole("button",{name:/Continue with this scope/}).click();
 }
 
 for (const sample of conflicts) {
@@ -84,8 +84,6 @@ test("duplicate Fresno Case — one saved market across planning, discovery and 
  await page.getByRole("button",{name:"Use saved market: Fresno, California, US"}).click();
  expect(charges).toBe(0);
  for(const [i,word] of queries.entries()) await page.getByLabel("Target keyword "+(i+1),{exact:true}).fill(word);
- await page.getByRole("checkbox",{name:"I confirm these exact target keywords and their order."}).check();
- await page.getByRole("button",{name:"Confirm target keywords & continue"}).click();
  await page.getByRole("button",{name:"Start analysis · uses 1 credit"}).click();
  await page.getByRole("button",{name:"Continue with these local peers"}).click();
  const submitted=page.waitForRequest(r=>r.url().endsWith("/api/v2/analyze")&&r.method()==="POST");

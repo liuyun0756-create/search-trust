@@ -263,3 +263,24 @@ function traceableGoogleMapsUrl(value: string): string | null {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block"><span className="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-[#687468]">{label}</span>{children}</label>;
 }
+
+
+// Reuse the same fields and validation as the editable form. This prepares
+// scope only; it never asserts a manual match or initiates a reservation.
+export function suggestedScope(preflight: PreflightResponse, supplied: string | null): BusinessConfirmation | null {
+  const [candidate] = preflight.identity_candidates;
+  if (supplied || preflight.identity_candidates.length !== 1 || candidate.confidence !== 'high' || candidate.requires_confirmation) return null;
+  const business = candidate.business;
+  const url = traceableGoogleMapsUrl(business.public_gbp_url ?? '');
+  if (!url || profileConflict(preflight,url) || branchEvidence(preflight,0,url)==='conflict') return null;
+  const target = preflight.market_candidates[0]?.market ?? business.primary_location;
+  const service = primaryService(preflight);
+  const model = suggestedMode(candidate,service,target).value;
+  if (!business.business_name?.trim() || !business.primary_location?.display_name || !target?.display_name || !service || !model) return null;
+  return {
+    business_identity: {business_name: business.business_name.trim(), site_url:preflight.normalized_site_url,
+      normalized_domain:normalizedDomain(preflight.normalized_site_url),primary_location:business.primary_location,
+      operating_model:model,public_gbp_url:url},
+    target_market:target,primary_service:service,
+  };
+}

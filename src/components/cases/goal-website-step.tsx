@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import type { WorkGoal } from "@/lib/preflight-v22";
 
 interface GoalWebsiteStepProps {
+  compact?:boolean;
   showService?: boolean;
   initialGoal: WorkGoal;
   initialSiteUrl: string;
@@ -45,7 +46,7 @@ const goalContext = {
   },
 } satisfies Record<WorkGoal, { label: string; title: string; detail: string; action: string }>;
 
-export function GoalWebsiteStep({ showService=false, initialGoal, initialSiteUrl, initialGbpUrl, error, onSubmit }: GoalWebsiteStepProps) {
+export function GoalWebsiteStep({ compact=false, showService=false, initialGoal, initialSiteUrl, initialGbpUrl, error, onSubmit }: GoalWebsiteStepProps) {
   const [goal, setGoal] = useState(initialGoal);
   const [siteUrl, setSiteUrl] = useState(initialSiteUrl);
   const [gbpUrl, setGbpUrl] = useState(initialGbpUrl ?? "");
@@ -68,7 +69,7 @@ export function GoalWebsiteStep({ showService=false, initialGoal, initialSiteUrl
           <span className="text-[#7b877b]">Free setup</span>
         </div>
         <h1 className="max-w-2xl text-[clamp(2.35rem,5vw,4.4rem)] font-semibold leading-[0.98] tracking-[-0.055em] text-[#132015]">{chooseGoal ? "Choose where to begin." : "Check a prospect’s website."}</h1>
-        <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-[#5f6c60] sm:text-base">For a new prospect, enter the business website and check its public scope for free.{chooseGoal && " For an existing client, choose a completed Case and continue the service work."}</p>
+        <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-[#5f6c60] sm:text-base">For a new prospect, enter the business website and check its public scope for free.{compact && " We’ll save the Case when we find a complete match."}{chooseGoal && " For an existing client, choose a completed Case and continue the service work."}</p>
       </div>
 
       <form onSubmit={submit} className={chooseGoal ? "grid gap-6 lg:grid-cols-[0.88fr_1.25fr] lg:gap-8":"max-w-2xl"}>
@@ -116,10 +117,10 @@ export function GoalWebsiteStep({ showService=false, initialGoal, initialSiteUrl
           <p id="site-help" className="mt-2 text-xs leading-5 text-[#798479]">Use the primary business domain. You can omit https://.</p>
           {error && <p id="site-error" role="alert" className="mt-2 text-sm font-semibold text-[#a3412c]">{error}</p>}
 
-          <button type="button" aria-expanded={showGbp} onClick={() => setShowGbp((value) => !value)} className="mt-5 inline-flex items-center gap-2 text-xs font-bold text-[#4d594d] outline-none hover:text-[#1c241c] focus-visible:ring-4 focus-visible:ring-[#8ab49a]/25">
+          {!compact && <button type="button" aria-expanded={showGbp} onClick={() => setShowGbp((value) => !value)} className="mt-5 inline-flex items-center gap-2 text-xs font-bold text-[#4d594d] outline-none hover:text-[#1c241c] focus-visible:ring-4 focus-visible:ring-[#8ab49a]/25">
             <ChevronDown size={15} className={`transition-transform ${showGbp ? "rotate-180" : ""}`} /> I already have the public Google Business Profile link <span className="font-medium text-[#929b92]">(optional)</span>
-          </button>
-          {showGbp && (
+          </button>}
+          {(!compact || initialGbpUrl) && showGbp && (
             <div className="mt-3">
               <label htmlFor="gbp-url" className="sr-only">Google Business Profile link</label>
               <input id="gbp-url" autoComplete="url" inputMode="url" value={gbpUrl} onChange={(event) => setGbpUrl(event.target.value)} placeholder="https://www.google.com/maps?cid=..." className="h-12 w-full rounded-xl border border-[#ccd4c7] bg-[#fbfcfa] px-4 text-sm text-[#1d271d] outline-none focus:border-[#477c60] focus:ring-4 focus:ring-[#8ab49a]/20" />
