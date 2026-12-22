@@ -41,12 +41,9 @@ test('enabled setup confirms ordered queries before mock collection and renders 
  await page.goto(info.config.metadata.targetKeywordsEnabled?'/cases/new':'/e2e/target-keywords');
  await page.getByLabel('Business website').fill('searchtrust-e2e.example.invalid');
  await page.getByRole('button',{name:/Check this prospect/}).click();
- await page.getByRole('button',{name:/Continue with this scope/}).click();
  await expect(page.getByRole('heading',{name:'Target keywords (3–5)'})).toBeVisible();
  for(let i=0;i<words.length;i++)await page.getByLabel(`Target keyword ${i+1}`,{exact:true}).fill(i===0?'  '+words[i]+'  ':words[i]);
- await page.getByRole('checkbox',{name:'I confirm these exact target keywords and their order.'}).check();
  await page.screenshot({path:'output/p1-01/phase2-keyword-editor.png',fullPage:true});
- await page.getByRole('button',{name:'Confirm target keywords & continue'}).click();
  await expect(page.getByRole('button',{name:'Start analysis · uses 1 credit'})).toBeEnabled();
  await page.getByRole('button',{name:'Start analysis · uses 1 credit'}).click();
  await page.getByRole('button',{name:/Confirm 3 competitors/}).click();

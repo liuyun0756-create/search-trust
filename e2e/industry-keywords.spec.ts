@@ -31,12 +31,9 @@ test('nine confirmed queries survive automatic selection and reload and reach th
  await page.goto('/e2e/target-keywords?view=industry');
  await page.getByLabel('Business website').fill('searchtrust-e2e.example.invalid');
  await page.getByRole('button',{name:/Check this prospect/}).click();
- await page.getByRole('button',{name:/Continue with this scope/}).click();
  await expect(page.getByRole('heading',{name:'Target keywords (3–10)'})).toBeVisible();
  await expect(page.getByLabel('Target keyword 9',{exact:true})).toHaveValue('Plumber near me');
  await page.getByLabel('Target keyword 4',{exact:true}).fill('pipe repair Austin');
- await page.getByRole('checkbox',{name:'I confirm these exact target keywords and their order.'}).check();
- await page.getByRole('button',{name:'Confirm target keywords & continue'}).click();
  await page.getByRole('button',{name:'Start analysis · uses 1 credit'}).click();
  await page.getByRole('button',{name:'Continue with these local peers'}).click();
  const locked=page.getByRole('region',{name:'Confirmed target keywords'});

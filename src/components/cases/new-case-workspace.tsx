@@ -29,7 +29,7 @@ import {
 } from "@/lib/preflight-v22";
 
 import { workflowCreditCopy, type WorkflowCreditState } from "./workflow-credit-copy";
-import { BusinessMatchStep } from "./business-match-step";
+import { BusinessMatchStep, suggestedScope } from "./business-match-step";
 import { CasePaymentHandoff, type PaymentHandoffStatus } from "./case-payment-handoff";
 import { CompetitorConfirmationStep } from "./competitor-confirmation-step";
 import { CoverageStep } from "./coverage-step";
@@ -110,7 +110,8 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
     ?"Confirm and save the target keywords before continuing. Return to step 2."
     :keywordMode&&draft.discovery_keywords&&(JSON.stringify(draft.target_keywords?.items.map(k=>k.query))!==JSON.stringify(draft.discovery_keywords.queries)||(planning.ready&&JSON.stringify(planning.keywordQueries)!==JSON.stringify(draft.discovery_keywords.queries)))
       ?"Target keywords no longer match the confirmed discovery. Start a new Case check; this workflow will not collect again.":null;
-  const autoBranch = paymentHandoff.caseId && !keywordProblem && isSignedIn ? automaticOption(draft) : undefined;
+  const reviewing = keywordMode && draft.stage==="business_confirmation" && !!draft.business_confirmation && !editingKeywordScope && !existing;
+  const autoBranch = paymentHandoff.caseId && (reviewing || !keywordProblem) && isSignedIn ? automaticOption(draft) : undefined;
   const planningBlocked = planningActive && !planning.ready;
   const planningMessage = planningBlockedMessage(planning);
   const needsGbpRepair = analysisStatus?.status === "failed"
@@ -298,7 +299,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
   }, [draft.stage, isLoaded, isSignedIn, paymentHandoff.caseId, paymentHandoff.status, draft.prospect_workflow_id, saveCase,keywordMode]);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || draft.stage !== "prospect_start") return;
+    if (!isLoaded || !isSignedIn || (draft.stage !== "prospect_start" && !reviewing)) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/v2/credits", { signal: controller.signal })
       .then(async (response) => ({ response, payload: await response.json().catch(() => null) }))
@@ -309,7 +310,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [authenticatedFetch, draft.stage, isLoaded, isSignedIn]);
+  }, [authenticatedFetch, draft.stage, isLoaded, isSignedIn, reviewing]);
 
   const submitAnalysis = useCallback(async () => {
     const discovery = draft.discovery_status?.result;
@@ -543,6 +544,8 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
     try {
       const response = await runPreflight({ site_url: siteUrl, gbp_url: gbpUrl });
       setDraft((current) => reduceWorkspaceState(current, { type: "PREFLIGHT_SUCCEEDED", response }));
+      const scope = keywordMode && input.goal==="win_new_client" && isSignedIn && suggestedScope(response,gbpUrl);
+      if(scope) confirmBusiness(scope);
     } catch (error) {
       const safe = apiError(error);
       setDraft((current) => reduceWorkspaceState(current, { type: "PREFLIGHT_FAILED", ...safe }));
@@ -636,6 +639,17 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
       setDiscoverySubmitting(false);
     }
   }
+
+  // Only the explicit paid button can arm a start. Never persist the intent:
+  // a reload, recovery, or a failed settings write must not start a workflow.
+  const requestedBinding=useRef<NewCaseDraft["target_keywords"]>(null);
+  useEffect(()=>{
+    const intent=requestedBinding.current;
+    requestedBinding.current=null;
+    if(intent && creditBalance!==null && creditBalance>0 && !draftProblem && intent===draft.target_keywords && draft.stage==="prospect_start" && draft.business_confirmation && !draft.prospect_workflow_id){
+      void startDiscovery(draft.business_confirmation);
+    }
+  },[draft.stage,draft.target_keywords]);
 
   function confirmBusiness(confirmation: BusinessConfirmation) {
     setExisting(null);
@@ -738,7 +752,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
 
       <div className="mx-auto grid min-h-[calc(100vh-68px)] max-w-[1500px] lg:grid-cols-[264px_1fr]">
         <aside className="border-[#e3eae2] bg-white lg:flex lg:flex-col lg:border-r lg:px-6 lg:py-9">
-          <NewCaseStepper stage={draft.stage} />
+          <NewCaseStepper compact={keywordMode} stage={draft.stage} />
         </aside>
         <main className="relative overflow-hidden bg-[#f7faf7] px-5 py-8 sm:px-8 sm:py-12 lg:px-12 xl:px-[72px] xl:py-16">
           <div className="relative mx-auto max-w-[980px]">
@@ -748,10 +762,37 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
               {paymentHandoff.status === "error" && <Link href="/reports" className="mt-2 inline-block underline">Cases &amp; reports</Link>}
             </div>}
             {planningActive&&paymentHandoff.caseId&&(draft.stage==="coverage"||draft.stage==="auth_handoff") ? <PlanningSettings key={`${paymentHandoff.caseId}:${draft.stage}`} caseId={paymentHandoff.caseId} onStatus={setPlanning} locked={draft.stage==="auth_handoff"}/> : null}
-            {draft.stage === "goal_website" && <GoalWebsiteStep showService={showService} key={draft.draft_case_id} initialGoal={draft.goal} initialSiteUrl={draft.site_url} initialGbpUrl={draft.gbp_url} onSubmit={startPreflight} />}
+            {draft.stage === "goal_website" && <GoalWebsiteStep compact={keywordMode} showService={showService} key={draft.draft_case_id} initialGoal={draft.goal} initialSiteUrl={draft.site_url} initialGbpUrl={draft.gbp_url} onSubmit={startPreflight} />}
             {draft.stage === "preflight_running" && <PreflightStatus kind="loading" title="Checking the public evidence surface" message="We’re resolving the business website, public profile, service, market, and available analysis modules." />}
             {draft.stage === "preflight_failed" && <PreflightStatus kind="error" title="Preflight needs attention" message={draft.preflight_error?.message ?? "The public data check could not be completed."} onRetry={() => void startPreflight({ goal: draft.goal, site_url: draft.site_url, gbp_url: draft.gbp_url })} />}
             {draft.stage === "business_confirmation" && draft.preflight && (!keywordMode||!draft.business_confirmation||editingKeywordScope) && <BusinessMatchStep key={draft.preflight.preflight_id} preflight={draft.preflight} submittedGbpUrl={draft.gbp_url} initialConfirmation={draft.business_confirmation} onConfirm={confirmBusiness} onEditSource={() => setDraft((current) => reduceWorkspaceState(current, { type: "CHANGE_SOURCE", goal: current.goal, site_url: current.site_url, gbp_url: current.gbp_url }))} />}
+            {reviewing && draft.business_confirmation && draft.preflight && <section className="mb-5 space-y-4">
+              <h1 className="text-3xl font-semibold tracking-tight">Confirm and start</h1>
+              <div className="rounded-2xl border border-[#dce5da] bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-semibold">{draft.business_confirmation.business_identity.business_name}</h2>
+                  <button type="button" disabled={branchSaving||!!autoBranch} className="text-sm underline" onClick={()=>setEditingKeywordScope(true)}>Edit details</button>
+                </div>
+                <p className="text-sm text-[#50695d]">{draft.business_confirmation.business_identity.normalized_domain}</p>
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer font-semibold text-[#295943]">View match details</summary>
+                  <p className="my-2 break-all">Google profile: {draft.business_confirmation.business_identity.public_gbp_url}</p>
+                  <p>Operating model: {draft.business_confirmation.business_identity.operating_model.replaceAll("_"," ")}</p>
+                  {draft.preflight.identity_candidates.find(c=>c.business.public_gbp_url===draft.business_confirmation?.business_identity.public_gbp_url)?.field_comparisons.filter(c=>c.field!=="service_area").map(c=>
+                    <div className="mt-2 grid gap-1 border-t py-2 sm:grid-cols-3" key={c.field}><strong>{c.field.replaceAll("_"," ")}</strong><span>Site: {c.site_value||"—"}</span><span>Google: {c.gbp_value||"—"}</span></div>)}
+                </details>
+              </div>
+            </section>}
+            {(reviewing || draft.stage === "prospect_start") && paymentHandoff.caseId && !draft.prospect_workflow_id && Boolean(draft.preflight?.branch_options?.length) &&
+              <PreflightBranchConfirmation automatic={autoBranch} key={paymentHandoff.caseId+":"+draft.preflight?.preflight_id} caseId={paymentHandoff.caseId}
+                branches={draft.preflight?.branch_options ?? []} request={authenticatedFetch}
+                lookupReason={draft.preflight?.gbp_lookup_reason}
+                receipt={draft.branch_confirmation?.case_id === paymentHandoff.caseId ? draft.branch_confirmation : null}
+                onChange={updateBranch} onBusyChange={setBranchSaving}/>}
+            {reviewing && draft.business_confirmation && <dl className="mb-5 grid grid-cols-2 gap-4 text-sm">
+              <div><dt className="text-[#597063]">Primary service</dt><dd className="font-semibold">{draft.business_confirmation.primary_service}</dd></div>
+              <div><dt className="text-[#597063]">Target city</dt><dd className="font-semibold">{draft.business_confirmation.target_market.display_name}</dd></div>
+            </dl>}
             {keywordMode&&draft.stage==="business_confirmation"&&draft.preflight&&keywordScope&&draft.business_confirmation&&!editingKeywordScope?existing?<section className="space-y-4">
               <h2>Check the saved Case market</h2>
               <p>This Case uses {existing.market.display_name}. Your new check used {keywordScope.target_market.display_name}. No credit has been used.</p>
@@ -765,14 +806,10 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
             </section>:<TargetKeywordSetup industry={industryEnabled}
               caseId={paymentHandoff.caseId} profileUrl={draft.business_confirmation.business_identity.public_gbp_url??null} scope={keywordScope} preflight={draft.preflight} value={draft.target_keywords??null}
               onEdit={items=>setDraft(current=>reduceWorkspaceState(current,{type:"EDIT_TARGET_KEYWORDS",items}))}
-              onConfirm={value=>setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value}))}
-              onBack={()=>setEditingKeywordScope(true)} onRetryCase={()=>void saveCase()} caseMessage={paymentHandoff.message}/>:null}
-            {draft.stage === "prospect_start" && paymentHandoff.caseId && !draft.prospect_workflow_id && Boolean(draft.preflight?.branch_options?.length) &&
-              <PreflightBranchConfirmation automatic={autoBranch} key={paymentHandoff.caseId+":"+draft.preflight?.preflight_id} caseId={paymentHandoff.caseId}
-                branches={draft.preflight?.branch_options ?? []} request={authenticatedFetch}
-                lookupReason={draft.preflight?.gbp_lookup_reason}
-                receipt={draft.branch_confirmation?.case_id === paymentHandoff.caseId ? draft.branch_confirmation : null}
-                onChange={updateBranch} onBusyChange={setBranchSaving}/>}
+              blocked={branchSaving || !!autoBranch || !isSignedIn || !!draftProblem || creditBalance===null}
+              balance={creditBalance} reviews={!!draft.branch_confirmation}
+              onConfirm={value=>{requestedBinding.current=value; setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value}));}}
+              onRetryCase={()=>void saveCase()} caseMessage={paymentHandoff.message}/>:null}
             {draft.stage === "prospect_start" && draft.business_confirmation && (
               <ProspectStartStep
                 reviewScope={draft.prospect_workflow_id ? undefined : paymentHandoff.caseId && draft.branch_confirmation?.case_id === paymentHandoff.caseId ? "saved" : draft.preflight?.branch_options?.length ? "missing" : "unavailable"}

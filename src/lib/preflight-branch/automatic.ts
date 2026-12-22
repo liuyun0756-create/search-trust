@@ -4,7 +4,7 @@ import type {NewCaseDraft} from "../preflight-v22/state-machine";
 // scope and expiry again on the first reservation. Never use this to charge.
 export function automaticOption(draft:NewCaseDraft) {
   const p=draft.preflight, b=draft.business_confirmation;
-  if (draft.stage!=="prospect_start" || draft.prospect_workflow_id || draft.branch_confirmation!==undefined ||
+  if ((draft.stage!=="prospect_start" && draft.stage!=="business_confirmation") || draft.prospect_workflow_id || draft.branch_confirmation!==undefined ||
       !p || !b || p.branch_options?.length!==1 || p.identity_candidates.length!==1) return;
   const item=p.branch_options[0], match=p.identity_candidates[0];
   if (!item.domain_matched || match.confidence!=="high" || match.requires_confirmation ||
