@@ -72,3 +72,16 @@ it("keeps existing service report URLs but hides the second phase entry by defau
   expect(html).toContain('href="/cases/case-one/reports/verified-one"');
   expect(html).toContain('href="/cases/case-two/reports/prospect-two"');
 });
+
+it("keeps the last report accessible during a new run and ignores failures before it", () => {
+  const owned = ["case-one","case-two"].map((id,index)=>({
+    id,business_name:id,primary_service:"Plumber",target_market:{display_name:"Austin"},
+    status:"active",updated_at:"2026-12-01",analysis_jobs:[{status:"failed",created_at:"2026-08-01"}],
+    workflow_charges:index ? [{state:"reserved",created_at:"2026-11-30"}] : [],
+  }));
+  const html=renderToStaticMarkup(<ReportCaseWorkspace owned={owned} cases={groupReportsByCase(reports)}/>);
+  expect(html).toContain("In progress");
+  expect(html).not.toContain("Failed");
+  expect(html).toContain("/cases/case-two/reports/prospect-two");
+  expect(html).toContain("History (2)");
+});
