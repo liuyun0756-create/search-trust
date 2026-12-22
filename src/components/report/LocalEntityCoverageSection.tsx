@@ -1,3 +1,4 @@
+import {assessmentText} from "./assessmentText";
 import type { LocalEntityCoverageView } from "@/lib/report-capability/local-entity-coverage";
 
 export function LocalEntityCoverageSection({value, technicalDetails}: {
@@ -6,7 +7,7 @@ export function LocalEntityCoverageSection({value, technicalDetails}: {
 }) {
   return <section aria-label="Target city coverage" className="space-y-2">
     <h2 className="text-xl font-semibold">Target city coverage</h2>
-    <p>{[value.city, value.status].filter(Boolean).join(" · ")}</p>
+    <p>{[value.city, assessmentText(value.status, technicalDetails)].filter(Boolean).join(" · ")}</p>
     <p>{value.limit}</p>
     <p>{value.scope}</p>
     {value.observations.length ? <ul>{value.observations.map(row =>

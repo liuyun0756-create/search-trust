@@ -1,10 +1,10 @@
+import {searchLabels} from "@/lib/report-capability/presentation/search-labels";
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from "vitest";
 import {render,screen,fireEvent,waitFor} from "@testing-library/react";
 import {InlineEditor} from "./InlineEditor";
 import {blank,original,publish} from "@/lib/report-capability/presentation/model";
-import {presentationSources} from "@/lib/report-capability/presentation/sources";
-import {searchLabels} from "@/lib/report-capability/presentation/search-labels";
+import {ownerSources, presentationSources} from "@/lib/report-capability/presentation/sources";
 import {initialCapabilityRevision} from "@/lib/report-capability/revision";
 import {validateCapabilityReport} from "@/lib/report-capability/validate";
 import {loadCapabilityOwnerDocument} from "@/lib/report-capability/owner-document";
@@ -22,7 +22,7 @@ afterEach(()=>vi.unstubAllGlobals());
 it("opens the client projection by default without loading the private recipe; explicit Evidence retains corrections",async()=>{
  const repo={loadCompletedReport:vi.fn(async()=>report),loadRevision:vi.fn(async()=>null),loadSavedIdentity:vi.fn()};
  const args=[repo,report.input_manifest.user_id,report.input_manifest.case_id,report.id] as const;
- expect((await loadCapabilityOwnerDocument(...args))?.sources).toEqual(searchLabels(sources));
+ expect((await loadCapabilityOwnerDocument(...args))?.sources).toEqual(ownerSources(report,initialCapabilityRevision(report)));
  expect(repo.loadSavedIdentity).not.toHaveBeenCalled();
  expect((await loadCapabilityOwnerDocument(...args,false))?.sources).toBeUndefined();
  expect(repo.loadSavedIdentity).toHaveBeenCalledOnce();

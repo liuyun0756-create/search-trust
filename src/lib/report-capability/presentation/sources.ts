@@ -1,3 +1,4 @@
+import {searchLabels} from "./search-labels";
 import { customerOverview } from "../customer-overview";
 import type { CapabilityReport, DeliveryRevision } from "../generated/types";
 import { clientActionIds } from "../action-visibility";
@@ -5,7 +6,8 @@ import {
   NARRATIVE_REPORT_SCHEMA,
   customerReportVersions,
 } from "../customer-report-version";
-import type { Source } from "./model";
+import {namedPeers, readableBlocks} from "./readability";
+import { type Source, type Snapshot, validSheet, blank, original } from "./model";
 
 export function supportsPresentation(schema: string) {
   const versions = Object.values(customerReportVersions).map(([, s]) =>
@@ -186,4 +188,22 @@ export function presentationSources(
     });
   });
   return sources;
+}
+
+// This is the owner editor only. Public links and exports read the immutable
+// approved document, never this presentation-default builder.
+export function ownerSources(
+  report: CapabilityReport,
+  revision: DeliveryRevision,
+  site?: import("../service-page").ServiceEvidence,
+  stored?: Snapshot | null,
+) {
+  const next=searchLabels(readableBlocks(report,presentationSources(namedPeers(report),revision,site)));
+  const sheet=stored && {brand:stored.document.brand,edits:stored.edits.items};
+  // Older edits may have the wider comparison grid. Never reinterpret its cells
+  // using a shorter stride, even if the owner hid the table.
+  if (!validSheet(next,sheet ?? {brand:blank, edits:next.map(original)})) {
+    return presentationSources(report,revision,site);
+  }
+  return next;
 }
