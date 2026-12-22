@@ -281,6 +281,7 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
       strong.line.toLowerCase() +
       " searches."
     : base.find((x) => x.kind === "strength")?.text[0];
+  const gap = target?.peer ? target : candidates.find((x) => x.peer);
   const pattern = sweep
     ? "In each of the " +
       sweep.rows.length +
@@ -294,8 +295,15 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
         " reviews to your " +
         count(Number(totals[0])) +
         "."
-      : target?.peer
-        ? target.peer.name + " ranked #" + target.peer.rank + " for “" + target.q + "”."
+      : gap?.peer
+        ? gap.peer.name +
+          " ranked #" +
+          gap.peer.rank +
+          " for “" +
+          gap.q +
+          "” on Google Maps; you ranked #" +
+          gap.rank +
+          "."
         : target?.depth
           ? "You didn’t appear in the first " + target.depth + " Maps results for “" + target.q + "”."
           : target?.rank

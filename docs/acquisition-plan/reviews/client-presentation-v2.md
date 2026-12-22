@@ -1,6 +1,6 @@
 # Client presentation v2 · rollout (not enabled by this PR)
 
-This is a delivery format, not a report rule. No provider requests, acquisition, debit, report rewrite or digest backfill. The optional contact channels and the redrawn Maps list come from a saved, owner-authorized snapshot, never a live lookup. Only a new delivery without a revision on a 2.2.20 report opts in. An existing v1 revision stays on v1. Once approved, share resolution and both PDF routes use the pinned document and verify its digest, irrespective of the flag.
+This is a delivery format, not a report rule. No provider requests, acquisition, debit, report rewrite or digest backfill. The advisor supplies optional contact channels. The redrawn Maps list comes from a saved, owner-authorized snapshot, never a live lookup. Only a new delivery without a revision on a 2.2.20 report opts in. An existing v1 revision stays on v1. Once approved, share resolution and both PDF routes use the pinned document and verify its digest, irrespective of the flag.
 
 ## Format
 The existing edit protocol is ordered and uses string arrays. The server re-derives the source list and validates locked rows, ordering, and lengths before creating the canonical snapshot. The database checks all edits (including hidden rows) and requires their visible projection to match the public blocks exactly.

@@ -205,3 +205,17 @@ export function validSheet(sources: Source[], s: Sheet) {
     )
   );
 }
+
+// Suppress even the raw contact fields in the public JSON if the advisor
+// hides the invitation. The stored approval and account defaults stay intact.
+export function forPublicLink(doc: PublicDocument): PublicDocument {
+  if (
+    doc.format !== "client_presentation_v2" ||
+    doc.blocks.some((b) => b.kind === "contact")
+  )
+    return doc;
+  return {
+    ...doc,
+    brand: { ...doc.brand, person: "", phone: "", email: "", booking: "" },
+  };
+}

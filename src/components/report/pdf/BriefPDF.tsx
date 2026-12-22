@@ -40,6 +40,10 @@ const s = StyleSheet.create({
 export function BriefPDF(doc: PublicDocument) {
   const v = briefView(doc),
     b = v.brand;
+  // Let shorter result lists breathe. Leave room for the contact band, and
+  // stay compact when all ten keywords and all three proposals are present.
+  const short = v.ranks.length <= 7 || v.jobs.length < 3;
+  const placePadding = v.places.length > 6 ? 8 : v.places.length === 6 ? 16 : 25;
   const pageOne = !!(v.byline || v.title || v.lead || v.term || v.contact);
   const pageTwo = !!(v.jobs.length || v.ranks.length || v.recent.length);
   const footer = (
@@ -102,13 +106,7 @@ export function BriefPDF(doc: PublicDocument) {
                         {
                           justifyContent: "flex-start",
                           borderTop: i ? "0.5pt solid " + line : "0",
-                          paddingVertical: compact
-                            ? 11
-                            : v.places.length > 6
-                              ? 8
-                              : v.places.length < 5
-                                ? 22
-                                : 15,
+                          paddingVertical: compact ? (v.places.length <= 5 ? 16 : 10) : placePadding,
                           paddingHorizontal: 15,
                           backgroundColor: type === "you" ? "#fff0e8" : compact ? "#f6f9f7" : "#ffffff",
                         },
@@ -172,7 +170,7 @@ export function BriefPDF(doc: PublicDocument) {
                 s.row,
                 {
                   alignItems: "flex-start",
-                  paddingVertical: 5,
+                  paddingVertical: short ? 10 : 5,
                   borderTop: "1pt solid " + line,
                   fontSize: 9,
                 },
@@ -211,7 +209,10 @@ export function BriefPDF(doc: PublicDocument) {
                   <View
                     style={[
                       s.row,
-                      { minHeight: x.position && x.at - x.from < 7 ? 30 : 20, paddingVertical: 1 },
+                      {
+                        minHeight: x.position && x.at - x.from < 7 ? 30 : short ? 28 : 20,
+                        paddingVertical: 1,
+                      },
                     ]}
                   >
                     <View style={{ width: "28%" }}>
@@ -277,7 +278,15 @@ export function BriefPDF(doc: PublicDocument) {
           {v.recent.length > 0 && (
             <View
               wrap={false}
-              style={[s.band, s.row, { marginTop: 8, paddingVertical: 8, backgroundColor: "#edf5ef" }]}
+              style={[
+                s.band,
+                s.row,
+                {
+                  marginTop: short ? 18 : 8,
+                  paddingVertical: short ? 16 : 8,
+                  backgroundColor: "#edf5ef",
+                },
+              ]}
             >
               <View style={{ width: "45%" }}>
                 <Text style={s.head}>New reviews, last 90 days</Text>

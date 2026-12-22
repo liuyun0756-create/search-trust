@@ -12,7 +12,16 @@ import { ownerSources } from "./sources";
 import { briefSources, mapCopy } from "./brief-sources";
 import { briefView } from "./brief-view";
 import { warnings } from "./checks";
-import { blank, briefBrand, original, publish, validSheet, validBrand, type Source } from "./model";
+import {
+  forPublicLink,
+  blank,
+  briefBrand,
+  original,
+  publish,
+  validSheet,
+  validBrand,
+  type Source,
+} from "./model";
 import { preparePresentation } from "./prepare";
 import { verifySnapshot } from "./store";
 
@@ -132,7 +141,10 @@ it("protects observations, offers contact only if reachable, checks copy, keeps 
   expect(briefView(doc).contact?.links.map((l) => l.label)).toEqual(["Pick a time", "Email", "Call"]);
   expect(briefView(doc).jobs.every((j) => !j.extras)).toBe(true);
   visible.edits.find((e) => e.id === "contact")!.hidden = true;
-  expect(briefView(publish(blocks, visible)).contact).toBeNull();
+  const hidden = publish(blocks, visible);
+  expect(briefView(hidden).contact).toBeNull();
+  expect(JSON.stringify(forPublicLink(hidden))).not.toContain("example.org");
+  expect(hidden.brand.email).toBe("test@example.org");
 });
 it.each(["false", "true"])(
   "preserves approved v1 bytes, share markup and v1 save path with flag %s",
