@@ -31,7 +31,8 @@ export function Header() {
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/refund-policy"
-    || pathname === "/cases/new"
+    || /^\/cases\/new\/?$/.test(pathname)
+    || pathname === "/e2e/target-keywords"
     || pathname === "/share"
     || pathname.startsWith("/sign-in")
     || isCaseReport

@@ -740,6 +740,13 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
     </main>
   );
 
+  const branchPanel = (reviewing || draft.stage === "prospect_start") && paymentHandoff.caseId && !draft.prospect_workflow_id && Boolean(draft.preflight?.branch_options?.length) &&
+              <PreflightBranchConfirmation automatic={autoBranch} key={paymentHandoff.caseId+":"+draft.preflight?.preflight_id} caseId={paymentHandoff.caseId}
+                branches={draft.preflight?.branch_options ?? []} request={authenticatedFetch}
+                lookupReason={draft.preflight?.gbp_lookup_reason}
+                receipt={draft.branch_confirmation?.case_id === paymentHandoff.caseId ? draft.branch_confirmation : null}
+                onChange={updateBranch} onBusyChange={setBranchSaving}/>;
+
   return (
     <div className="min-h-screen bg-[#f7faf7] text-[#1d2a22]">
       <header className="border-b border-[#e3eae2] bg-white">
@@ -774,6 +781,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
                   <button type="button" disabled={branchSaving||!!autoBranch} className="text-sm underline" onClick={()=>setEditingKeywordScope(true)}>Edit details</button>
                 </div>
                 <p className="text-sm text-[#50695d]">{draft.business_confirmation.business_identity.normalized_domain}</p>
+                {branchPanel}
                 <details className="mt-3 text-sm">
                   <summary className="cursor-pointer font-semibold text-[#295943]">View match details</summary>
                   <p className="my-2 break-all">Google profile: {draft.business_confirmation.business_identity.public_gbp_url}</p>
@@ -783,12 +791,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
                 </details>
               </div>
             </section>}
-            {(reviewing || draft.stage === "prospect_start") && paymentHandoff.caseId && !draft.prospect_workflow_id && Boolean(draft.preflight?.branch_options?.length) &&
-              <PreflightBranchConfirmation automatic={autoBranch} key={paymentHandoff.caseId+":"+draft.preflight?.preflight_id} caseId={paymentHandoff.caseId}
-                branches={draft.preflight?.branch_options ?? []} request={authenticatedFetch}
-                lookupReason={draft.preflight?.gbp_lookup_reason}
-                receipt={draft.branch_confirmation?.case_id === paymentHandoff.caseId ? draft.branch_confirmation : null}
-                onChange={updateBranch} onBusyChange={setBranchSaving}/>}
+            {!reviewing && branchPanel}
             {reviewing && draft.business_confirmation && <dl className="mb-5 grid grid-cols-2 gap-4 text-sm">
               <div><dt className="text-[#597063]">Primary service</dt><dd className="font-semibold">{draft.business_confirmation.primary_service}</dd></div>
               <div><dt className="text-[#597063]">Target city</dt><dd className="font-semibold">{draft.business_confirmation.target_market.display_name}</dd></div>

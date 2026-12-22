@@ -140,8 +140,14 @@ test("one review screen saves the signed branch, but never starts on load or edi
     name: "Start analysis · uses 1 credit",
   });
   await expect(
-    page.getByText("Google profile saved automatically"),
+    page.getByText("Matched to this Google profile"),
   ).toBeVisible();
+  await expect(page.locator('header a[href="/"]')).toHaveCount(1);
+  await expect(page.getByRole("button",{name:"Change confirmed branch"})).toBeHidden();
+  await page.getByText("Not this business?").click();
+  await expect(page.getByRole("button",{name:"Change confirmed branch"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Continue without customer reviews"})).toBeVisible();
+  await page.getByText("Not this business?").click();
   expect(receipts).toBe(1);
   await expect(button).toBeEnabled();
   await expect(page.getByText("Step 2 of 2")).toBeVisible();
