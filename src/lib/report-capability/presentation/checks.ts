@@ -61,7 +61,7 @@ export function warnings(sources: Source[], edit: Edit): string[] {
   if (customKind(edit.id))
     notes.add("Added by advisor — verify this statement.");
   if (src?.incomplete) {
-    const missing=src.columns?table(src).slice(1).filter(row=>row.some(v=>/not assessed|not checked/i.test(v))).map(row=>row[0]).slice(0,4):[];
+    const missing=src.columns?table(src).slice(1).filter(row=>row.slice(1).some(v=>v==="—"||/not assessed|not checked/i.test(v))).map(row=>row[0]).slice(0,4):[];
     notes.add(missing.length?"Missing observations: "+missing.join(", ")+".":src.kind==="search"?
       "At least one position lacks a checked result or source reference.":src.kind==="lead"?
       "No linked position or review count supports this summary.":"Check the supporting action and its source references.");
@@ -202,11 +202,11 @@ export function warnings(sources: Source[], edit: Edit): string[] {
       search.some(
         (row) =>
           value.includes(norm("“" + row[0] + "”")) &&
-          /^Not seen on the sampled first page\b/i.test(row[3]),
+          /^(?:Not seen on the sampled first page|Not in top \d+)\b/i.test(row[3]),
       );
     if (
-      /not assessed|not seen/i.test(before) &&
-      !/not assessed|not seen/i.test(line) &&
+      (/not assessed|not seen|^not in top \d+\b/i.test(before) || (src?.kind === "search" && before === "—")) &&
+      !/not assessed|not seen|^not in top \d+\b/i.test(line) &&
       !absenceRephrased
     )
       warn("The sample did not establish this result.");

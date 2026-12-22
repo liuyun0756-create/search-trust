@@ -315,7 +315,7 @@ export function InlineEditor({
     legacy && !dirty && current === revision ? (
       legacy
     ) : (
-      <PublicPaper document={doc} />
+      <PublicPaper document={doc} showSearchLegend />
     );
 
   // Use the existing optimistic revision and digest checks. Do not infer an
@@ -544,7 +544,7 @@ export function InlineEditor({
             <summary>Client preview</summary>
             <div>
               {!readyToSend && preview ? (
-                <PublicPaper document={preview.document} />
+                <PublicPaper document={preview.document} showSearchLegend />
               ) : (
                 paper
               )}
@@ -680,7 +680,7 @@ export function InlineEditor({
                     {item.hidden ? (
                       <p>Hidden · {b.text[0]}</p>
                     ) : (
-                      <ReadingBlock block={b} />
+                      <ReadingBlock block={b} showSearchLegend />
                     )}
                     {!item.hidden &&
                       notes.map((s, j) => (
