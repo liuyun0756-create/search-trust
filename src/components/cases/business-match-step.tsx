@@ -1,5 +1,6 @@
 "use client";
 
+import { sameTargetMarket } from "@/lib/report-v22/normalization";
 import {suggestedMode} from "@/lib/preflight-v22/mode-suggestion";
 import {branchEvidence, profileConflict} from "@/lib/preflight-v22/domain-conflict";
 
@@ -49,6 +50,9 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
   const operatingModel=chosenMode ?? suggestion.value;
   const [location, setLocation] = useState(initialPrimaryLocation?.display_name ?? "");
   const [marketName, setMarketName] = useState(initialTargetMarket?.display_name ?? "");
+  const [customMarket, setCustomMarket] = useState(() =>
+    Boolean(initialPrimaryLocation && initialTargetMarket && !sameTargetMarket(initialPrimaryLocation, initialTargetMarket))
+  );
   const [gbpUrl, setGbpUrl] = useState(initialConfirmation?.business_identity.public_gbp_url ?? candidate?.business.public_gbp_url ?? submittedGbpUrl ?? "");
   const [validationError, setGbpError] = useState<string | null>(null);
   const branch = branchEvidence(preflight, selectedIndex, traceableGoogleMapsUrl(gbpUrl) ?? "");
@@ -86,7 +90,9 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
     setBusinessName(next.business.business_name);
     setChosenMode(undefined);
     setLocation(next.business.primary_location.display_name);
-    setMarketName(preflight.market_candidates[0]?.market.display_name ?? next.business.primary_location.display_name);
+    const nextMarket = preflight.market_candidates[0]?.market ?? next.business.primary_location;
+    setMarketName(nextMarket.display_name);
+    setCustomMarket(!sameTargetMarket(next.business.primary_location, nextMarket));
     setGbpUrl(next.business.public_gbp_url ?? submittedGbpUrl ?? "");
     setGbpError(null);
   }
@@ -127,7 +133,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
         public_gbp_url: confirmedGbpUrl,
       },
       primary_service: service.trim(),
-      target_market: market(marketName, targetMarketBase),
+      target_market: customMarket ? market(marketName, targetMarketBase) : primaryLocation,
     });
   }
 
@@ -220,8 +226,20 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
             <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.15em] text-[#718218]">Analysis scope</p>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2"><Field label="Primary service"><input required value={service} onChange={(event) => setService(event.target.value)} className="field-input" /></Field></div>
-              <Field label="Primary location"><div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-[#929b92]" size={16} /><input required value={location} onChange={(event) => setLocation(event.target.value)} className="field-input pl-10" /></div></Field>
-              <Field label="Target market"><input required value={marketName} onChange={(event) => setMarketName(event.target.value)} className="field-input" /></Field>
+              <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                <Field label="Primary location"><div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-[#929b92]" size={16} /><input required value={location} onChange={(event) => setLocation(event.target.value)} className="field-input pl-10" /></div></Field>
+                <label className="mt-3 flex items-center gap-2 text-sm text-[#46614f]">
+                  <input type="checkbox" checked={customMarket} className="size-4 accent-[#26432e]"
+                    onChange={(event) => {
+                      setCustomMarket(event.target.checked);
+                      if (event.target.checked) setMarketName(location);
+                    }} />
+                  Target a different market
+                </label>
+              </div>
+              {customMarket && <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                <Field label="Target market"><input required value={marketName} onChange={(event) => setMarketName(event.target.value)} className="field-input" /></Field>
+              </div>}
             </div>
           </div>
         </div>
