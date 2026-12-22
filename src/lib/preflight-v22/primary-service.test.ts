@@ -17,3 +17,7 @@ it("ignores another listing and falls back to the first site service", () => {
 it("leaves brand-only input blank rather than inventing a trade",()=>{
   expect(primaryService(sample)).toBe("");
 });
+it("keeps the first real site service ahead of unrelated navigation", () => {
+  expect(primaryService({...fixture,target_keyword_suggestions:{schema_version:"v22_keyword_suggestions_v1",
+    items:[site]}})).toBe("Emergency plumbing");
+});

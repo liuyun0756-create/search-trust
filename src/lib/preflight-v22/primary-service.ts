@@ -23,8 +23,12 @@ export function primaryService(preflight: PreflightResponse, index = 0) {
         ["CID", "Place ID"].includes(branchEvidence(preflight, index, h.profile_url) ?? "")) && usable(h.text));
     if (category) return category.text.trim();
   }
+  // A structured service is more specific than a generic navigation line.
+  const structured = preflight.service_candidates.find(c =>
+    !/public GBP category/i.test(c.evidence_summary) && usable(c.value) &&
+    !/^(?:services offered by|welcome to)\b/i.test(c.value));
+  if (structured) return structured.value.trim();
   const site = hints.find(h => h.source === "site_service_link" && usable(h.text)) ??
     hints.find(h => (h.source === "site_h1" || h.source === "site_title") && usable(h.text));
-  return site?.text.trim() ?? preflight.service_candidates.find(c =>
-    !/public GBP category/i.test(c.evidence_summary) && usable(c.value))?.value.trim() ?? "";
+  return site?.text.trim() ?? "";
 }
