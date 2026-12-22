@@ -1,5 +1,6 @@
 "use client";
 
+import {primaryService} from "@/lib/preflight-v22/primary-service";
 import {suggestedMode} from "@/lib/preflight-v22/mode-suggestion";
 import {branchEvidence, profileConflict} from "@/lib/preflight-v22/domain-conflict";
 
@@ -44,7 +45,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
   const initialTargetMarket = initialConfirmation?.target_market ?? discoveredMarket ?? initialPrimaryLocation;
   const [businessName, setBusinessName] = useState(initialConfirmation?.business_identity.business_name ?? candidate?.business.business_name ?? "");
   const [chosenMode, setChosenMode] = useState(initialConfirmation?.business_identity.operating_model);
-  const [service, setService] = useState(initialConfirmation?.primary_service ?? preflight.service_candidates[0]?.value ?? "");
+  const [service, setService] = useState(() => initialConfirmation?.primary_service ?? primaryService(preflight));
   const suggestion=suggestedMode(candidate,service,initialTargetMarket);
   const operatingModel=chosenMode ?? suggestion.value;
   const [location, setLocation] = useState(initialPrimaryLocation?.display_name ?? "");
@@ -84,6 +85,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
     setSelectedIndex(index);
     if (!next) return;
     setBusinessName(next.business.business_name);
+    setService(primaryService(preflight, index));
     setChosenMode(undefined);
     setLocation(next.business.primary_location.display_name);
     setMarketName(preflight.market_candidates[0]?.market.display_name ?? next.business.primary_location.display_name);
