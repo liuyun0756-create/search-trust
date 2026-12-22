@@ -1,3 +1,4 @@
+import {searchLabels} from "@/lib/report-capability/presentation/search-labels";
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from "vitest";
 import {render,screen,fireEvent,waitFor} from "@testing-library/react";
@@ -83,4 +84,22 @@ it("does not deliver on an approval conflict",async()=>{
  expect(await screen.findByText(/Reload before sending/)).toBeVisible();
  expect(calls.map(c=>c.operation)).toEqual(["preview"]);
  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("uses the same status wording on the page and Send preview, without rewriting approved content", async()=>{
+ const defaults=searchLabels(sources);
+ const sheet={brand:blank,edits:defaults.map(original)};
+ const preview=publish(defaults,sheet);
+ expect(JSON.stringify(doc)).toContain("Not seen in the sample");
+ expect(JSON.stringify(preview)).not.toContain("Not seen in the sample");
+ expect(JSON.stringify(preview)).toContain("Not assessed");
+ expect(JSON.stringify(preview)).toContain("Not seen on the sampled first page");
+ expect(publish(defaults,initial)).toEqual(doc);
+ const {request}=mockDelivery();
+ request.mockResolvedValueOnce(Response.json({document:preview,digest:"verified",notes:[],technical:false}));
+ render(<InlineEditor {...props} initial={sheet} sources={defaults} approved={false}/>);
+ click("Send to client");
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Copy link"})).toBeEnabled());
+ expect(screen.queryByText("Not seen in the sample")).toBeNull();
+ expect(screen.getAllByText("Not assessed").length).toBeGreaterThan(1);
 });

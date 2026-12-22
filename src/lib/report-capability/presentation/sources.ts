@@ -1,3 +1,4 @@
+import {searchLabels} from "./search-labels";
 import { customerOverview } from "../customer-overview";
 import type { CapabilityReport, DeliveryRevision } from "../generated/types";
 import { clientActionIds } from "../action-visibility";
@@ -197,7 +198,7 @@ export function ownerSources(
   site?: import("../service-page").ServiceEvidence,
   stored?: Snapshot | null,
 ) {
-  const next=readableBlocks(report,presentationSources(namedPeers(report),revision,site));
+  const next=searchLabels(readableBlocks(report,presentationSources(namedPeers(report),revision,site)));
   const sheet=stored && {brand:stored.document.brand,edits:stored.edits.items};
   // Older edits may have the wider comparison grid. Never reinterpret its cells
   // using a shorter stride, even if the owner hid the table.
