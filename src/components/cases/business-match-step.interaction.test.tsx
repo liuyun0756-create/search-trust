@@ -131,6 +131,8 @@ describe("BusinessMatchStep interactions", () => {
 
     expect(screen.getByLabelText("Business name")).toHaveValue("SearchTrust");
     expect(screen.getByLabelText("Primary service")).toHaveValue("Local SEO audit software");
+    expect(screen.queryByLabelText("Target market")).toBeNull();
+    await user.click(screen.getByLabelText("Target a different market"));
     await user.clear(screen.getByLabelText("Target market"));
     await user.type(screen.getByLabelText("Target market"), "Brooklyn, NY");
     await user.click(screen.getByRole("button", { name: /Continue with this scope/ }));
@@ -238,4 +240,21 @@ it("does not treat a street address as evidence for a shop, and retains only the
   expect(model).toHaveValue("storefront");
   await user.click(screen.getAllByRole("radio")[1]);
   expect(model).toHaveValue("service_area");
+});
+
+it.each([false, true])("preserves both payload fields when editing the primary city (separate=%s)", async separate => {
+  const user = userEvent.setup();
+  const onConfirm = vi.fn();
+  const target = separate ? {...E2E_MARKET, display_name: "Dallas, TX", city:"Dallas", postal_code:null, latitude:null, longitude:null} : E2E_MARKET;
+  render(<BusinessMatchStep preflight={preflightFixture} submittedGbpUrl={TRACEABLE_GBP_URL}
+    initialConfirmation={{business_identity:{...preflightFixture.identity_candidates[0].business,public_gbp_url:TRACEABLE_GBP_URL},
+      primary_service:"Plumbing",target_market:target}} onConfirm={onConfirm} onEditSource={vi.fn()}/>);
+  await user.clear(screen.getByLabelText("Primary location"));
+  await user.type(screen.getByLabelText("Primary location"), "Houston");
+  if(separate) expect(screen.getByLabelText("Target market")).toHaveValue("Dallas, TX");
+  else expect(screen.queryByLabelText("Target market")).toBeNull();
+  await user.click(screen.getByRole("button",{name:/Continue with this scope/}));
+  const saved=onConfirm.mock.calls[0][0];
+  expect(saved.business_identity.primary_location.display_name).toBe("Houston");
+  expect(saved.target_market).toEqual(separate ? target : saved.business_identity.primary_location);
 });

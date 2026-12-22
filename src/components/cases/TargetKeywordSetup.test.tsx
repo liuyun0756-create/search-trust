@@ -10,7 +10,7 @@ import {preflightFixture,E2E_MARKET} from '../../../e2e/fixtures/preflight';
 import {E2E_IDS} from '../../../e2e/fixtures/ids';
 const scope={primary_service:'Plumbing',target_market:E2E_MARKET};
 const fetcher=vi.fn(),done=vi.fn();let revision=0,saved:any;
-function Harness(){const [value,setValue]=useState<KeywordDraft|null>(null);return <TargetKeywordSetup caseId={E2E_IDS.caseId} profileUrl={E2E_IDS.gbpUrl} scope={scope} preflight={preflightFixture} value={value}
+function Harness({industry=false}={}){const [value,setValue]=useState<KeywordDraft|null>(null);return <TargetKeywordSetup industry={industry} caseId={E2E_IDS.caseId} profileUrl={E2E_IDS.gbpUrl} scope={scope} preflight={preflightFixture} value={value}
  onEdit={items=>setValue({items,binding:null,case_id:null})} onConfirm={done} onBack={()=>{}} onRetryCase={()=>{}} caseMessage=""/>;}
 beforeEach(()=>{
  revision=0;saved=defaultPlanningSettings();fetcher.mockReset();done.mockReset();vi.stubGlobal('crypto',webcrypto);vi.stubGlobal('fetch',fetcher);
@@ -89,4 +89,19 @@ it('recovers a lost save response by retrying the same revision and exact edits'
  fireEvent.click(screen.getByRole('button',{name:'Retry keyword confirmation'}));
  await waitFor(()=>expect(done).toHaveBeenCalledOnce());expect(revisions).toEqual([0,0]);
  expect(done.mock.calls[0][0].binding.planning_revision).toBe(1);expect(done.mock.calls[0][0].binding.queries[0]).toBe('Keep Exact near me');
+});
+
+it("keeps suggested terms selectable, replaceable and keyboard labelled without repeating confirmations",async()=>{
+ render(<Harness industry/>);
+ const first=await screen.findByLabelText('Target keyword 1');
+ expect(screen.queryByText(/Pending SEO confirmation/i)).toBeNull();
+ expect(screen.getAllByText('Verify you offer this').length).toBeGreaterThan(0);
+ const query=(first as HTMLInputElement).value;
+ fireEvent.click(screen.getByRole('checkbox',{name:query}));
+ expect(screen.getByRole('checkbox',{name:query})).not.toBeChecked();
+ fireEvent.click(screen.getByRole('checkbox',{name:query}));
+ expect(screen.getByRole('checkbox',{name:query})).toBeChecked();
+ fireEvent.click(screen.getByRole('button',{name:'Move keyword 1 down'}));
+ fireEvent.change(screen.getByLabelText('Target keyword 1'),{target:{value:'leak detection Austin'}});
+ expect(screen.getByLabelText('Target keyword 1')).toHaveValue('leak detection Austin');
 });

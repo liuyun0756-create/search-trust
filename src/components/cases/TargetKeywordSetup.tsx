@@ -1,11 +1,12 @@
 'use client';
+import {ArrowDown, ArrowUp, X} from 'lucide-react';
 import {industryPlan} from '@/lib/target-keywords/industry';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {parsePlanningView,type PlanningSettingsView,type PlanningSettingsV2} from '@/lib/planning-settings/contracts';
 import {keywordQueriesDigest,keywordSuggestions,parseTargetKeywords,sameKeywordScope,type KeywordDraft,type KeywordScope,type TargetKeyword} from '@/lib/target-keywords/contracts';
 import type {PreflightResponse} from '@/lib/preflight-v22';
 
-const field='min-h-11 w-full rounded-lg border border-[#ccd9ce] bg-white px-3 py-2 text-sm';
+const iconButton='grid size-9 shrink-0 place-items-center rounded-md text-[#31563e] hover:bg-[#edf4ea] focus-visible:outline-2 disabled:text-[#c8d2c8]';
 export function TargetKeywordSetup({industry=false,caseId,scope,preflight,value,onEdit,onConfirm,onBack,onRetryCase,caseMessage,profileUrl}:{
  industry?:boolean;caseId:string|null;scope:KeywordScope;preflight:PreflightResponse;value:KeywordDraft|null;profileUrl:string|null;
  onEdit:(items:TargetKeyword[])=>void;onConfirm:(value:KeywordDraft)=>void;onBack:()=>void;onRetryCase:()=>void;caseMessage:string;
@@ -44,6 +45,11 @@ export function TargetKeywordSetup({industry=false,caseId,scope,preflight,value,
   finally{if(version===sequence.current)setBusy(false);}
  },[caseId,scope,planJSON]);
  useEffect(()=>{void load();return()=>{sequence.current++;};},[load]);
+ function move(index:number, direction:-1|1){
+  const next=[...items], target=index+direction;
+  [next[index],next[target]]=[next[target],next[index]];
+  edit(next);
+ }
  function edit(next:TargetKeyword[]){setConfirmed(false);setError('');onEdit(next);}
  async function save(){
   if(busy||!saved||!loaded||!caseId)return;
@@ -69,25 +75,39 @@ export function TargetKeywordSetup({industry=false,caseId,scope,preflight,value,
  return <section aria-label="Target keyword setup" className="space-y-6">
   <div><p className="text-xs font-bold text-[#718218]">02 / Confirm the business and target keywords</p><h1 className="mt-3 text-3xl font-semibold">Target keywords ({range})</h1>
    <p className="mt-3 text-sm">{scope.primary_service} · {scope.target_market.display_name}</p>
-   <p className="mt-2 text-sm text-[#52685b]">Edit and order the exact queries to sample. Suggestions need SEO confirmation; they do not indicate search volume or ranking. Saving is free.</p></div>
+   <p className="mt-2 text-sm text-[#52685b]">Edit each search term and use the arrows to set the order. Suggestions are not rankings or search volumes. Saving is free.</p></div>
   {!caseId?<div><p role="status">{caseMessage}</p><button type="button" onClick={onRetryCase} className="min-h-11 underline">Retry saving Case</button></div>:null}
   {caseId&&busy&&!saved?<p role="status">Loading saved keyword settings…</p>:null}
   <fieldset disabled={!caseId||!loaded||busy} className="space-y-3">
    <legend className="sr-only">Ordered target keywords</legend>
-   {industry&&(plan.length?<div className="grid gap-2 rounded-lg bg-[#edf3e8] p-4 sm:grid-cols-2"><strong className="sm:col-span-2">Plumbing &amp; HVAC · choose services you offer</strong>{plan.map(s=>{
-     const active=items.some(i=>i.query===s.query);
-     return <label key={s.ref}><input type="checkbox" checked={active} disabled={!active&&items.length>=limit}
-       onChange={()=>edit(active?items.filter(i=>i.query!==s.query):[...items,{query:s.query,origin:'system_accepted',suggestion_refs:[s.ref]}])}/> {s.query}</label>;
-   })}</div>:<p>General profile · check the market and replace broad terms with your services.</p>)}
-   {items.map((item,index)=><div key={index} className="rounded-xl border border-[#d7e4d2] bg-white p-4">
-    <label className="block text-sm font-semibold">Target keyword {index+1}<input className={field+' mt-2'} value={item.query} onChange={e=>edit(items.map((k,i)=>i===index?{query:e.target.value,origin:'seo',suggestion_refs:[]}:k))}/></label>
-    <p className="mt-2 text-xs">Pending SEO confirmation · {item.origin==='seo'?'SEO entered':item.suggestion_refs.map(ref=>suggestions.find(s=>s.ref===ref)?.source??(ref.startsWith('saved:')?'Saved SEO keyword list':ref.startsWith('template:')?'Confirmed service and market template':'Saved preflight service phrase')).join('; ')}</p>
-    <div className="mt-2 flex gap-3 text-sm"><button type="button" disabled={index===0} aria-label={`Move keyword ${index+1} up`} onClick={()=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];edit(next);}}>Move up</button>
-     <button type="button" disabled={index===items.length-1} aria-label={`Move keyword ${index+1} down`} onClick={()=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];edit(next);}}>Move down</button>
-     <button type="button" aria-label={`Remove keyword ${index+1}`} onClick={()=>edit(items.filter((_,i)=>i!==index))}>Remove</button></div>
-   </div>)}
+   {items.some(i=>i.suggestion_refs.some(ref=>ref.startsWith('saved:'))) &&
+    <p className="text-sm text-[#536458]">Saved SEO keyword list · confirm the order again for this report.</p>}
+   {industry && !plan.length && <p>General profile · check the market and replace broad terms with your services.</p>}
+   <div className="divide-y divide-[#e2e9e2] overflow-hidden rounded-xl border border-[#d7e4d2] bg-white">
+    {items.map((item,index)=>{
+      const planned=plan.find(s=>s.query===item.query);
+      const verify=planned?.source.includes('verify you offer this');
+      return <div key={index} className="flex items-center gap-1 px-2 py-1 sm:gap-2 sm:px-3">
+       {planned && <input type="checkbox" className="size-4 shrink-0 accent-[#26432e]" checked
+         aria-label={item.query} onChange={()=>edit(items.filter((_,i)=>i!==index))}/>}
+       <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center">
+        <input aria-label={`Target keyword ${index+1}`} className="min-h-9 min-w-0 flex-1 rounded-md border border-transparent px-2 text-sm hover:border-[#ccd9ce] focus:border-[#477154] focus:outline-none"
+          value={item.query} onChange={e=>edit(items.map((k,i)=>i===index?{query:e.target.value,origin:'seo',suggestion_refs:[]}:k))}/>
+        {verify && <span className="shrink-0 px-2 text-xs text-[#855904]">Verify you offer this</span>}
+       </div>
+       <button type="button" className={iconButton} disabled={index===0} aria-label={`Move keyword ${index+1} up`} onClick={()=>move(index,-1)}><ArrowUp size={16}/></button>
+       <button type="button" className={iconButton} disabled={index===items.length-1} aria-label={`Move keyword ${index+1} down`} onClick={()=>move(index,1)}><ArrowDown size={16}/></button>
+       {!planned && <button type="button" className={iconButton} aria-label={`Remove keyword ${index+1}`} onClick={()=>edit(items.filter((_,i)=>i!==index))}><X size={16}/></button>}
+      </div>;
+    })}
+    {plan.filter(s=>!items.some(i=>i.query===s.query)).map(s=>
+      <label key={s.ref} className="flex min-h-11 items-center gap-3 bg-[#f7faf7] px-3 text-sm text-[#536458]">
+       <input type="checkbox" className="size-4 accent-[#26432e]" checked={false} disabled={items.length>=limit}
+         onChange={()=>edit([...items,{query:s.query,origin:'system_accepted',suggestion_refs:[s.ref]}])}/>{s.query}
+      </label>)}
+   </div>
    <button type="button" disabled={items.length>=limit} onClick={()=>edit([...items,{query:'',origin:'seo',suggestion_refs:[]}])} className="min-h-11 underline">Add target keyword</button>
-   <details className="rounded-xl bg-[#edf3e8] p-4"><summary>Suggestions · pending SEO confirmation</summary><ul className="mt-3 space-y-3">{suggestions.map(s=><li key={s.ref} className="text-sm"><span>{s.query} · {s.source} · Pending SEO confirmation</span> <button type="button" disabled={items.length>=limit} className="underline" onClick={()=>edit([...items,{query:s.query,origin:'system_accepted',suggestion_refs:[s.ref]}])}>Add suggestion</button></li>)}</ul></details>
+   <details className="rounded-xl bg-[#edf3e8] p-4"><summary>More suggestions</summary><ul className="mt-3 space-y-3">{suggestions.filter(s=>!plan.includes(s)&&!items.some(i=>i.query===s.query)).map(s=><li key={s.ref} className="text-sm"><span>{s.query} · {s.source}</span> <button type="button" disabled={items.length>=limit} className="underline" onClick={()=>edit([...items,{query:s.query,origin:'system_accepted',suggestion_refs:[s.ref]}])}>Add suggestion</button></li>)}</ul></details>
    <label className="flex gap-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I confirm these exact target keywords and their order.</label>
    <button type="button" disabled={!confirmed||!parseTargetKeywords(items,limit)} onClick={()=>void save()} className="min-h-11 rounded-lg bg-[#26432e] px-5 text-sm font-semibold text-white disabled:opacity-50">{busy?'Saving target keywords…':'Confirm target keywords & continue'}</button>
   </fieldset>
