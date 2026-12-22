@@ -738,7 +738,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
 
       <div className="mx-auto grid min-h-[calc(100vh-68px)] max-w-[1500px] lg:grid-cols-[264px_1fr]">
         <aside className="border-[#e3eae2] bg-white lg:flex lg:flex-col lg:border-r lg:px-6 lg:py-9">
-          <NewCaseStepper stage={draft.stage} />
+          <NewCaseStepper creditState={creditState} stage={draft.stage} />
         </aside>
         <main className="relative overflow-hidden bg-[#f7faf7] px-5 py-8 sm:px-8 sm:py-12 lg:px-12 xl:px-[72px] xl:py-16">
           <div className="relative mx-auto max-w-[980px]">

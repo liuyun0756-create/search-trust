@@ -124,7 +124,7 @@ export function CoverageStep({ draft, onContinue, onBack,continueDisabled=false,
   return (
     <section className="case-step-enter">
       <div className="mb-8">
-        <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">04 / Decide the evidence boundary</p>
+        <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">04 / Report</p>
         <h1 className="max-w-[780px] text-3xl font-semibold tracking-[-0.045em] text-[#172017] sm:text-[42px]">Know what the report can say before it is generated.</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657165]">The business and competitive scope are confirmed. Review what the public evidence can support, where the report must remain cautious, and what you will receive.</p>
       </div>

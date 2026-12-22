@@ -107,7 +107,7 @@ export function GoalWebsiteStep({ showService=false, initialGoal, initialSiteUrl
             <p className="mt-4 text-xs leading-5 text-[#798479]">Choosing a Case does not use a credit. A new client without a Prospect Case needs the separate direct-service workflow; this form will not create a fictional Prospect report for them.</p>
           </div>
         ) : <div className="rounded-[24px] bg-white p-5 shadow-[0_24px_70px_rgba(35,52,29,0.08)] ring-1 ring-[#dfe5da] sm:p-7">
-          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#6d786d]">{chooseGoal && "02 / "}Add the business</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#6d786d]">{chooseGoal ? "02 / Add the business" : "01 / Website"}</p>
           <label htmlFor="client-site" className="mt-5 block text-sm font-bold text-[#263026]">Business website</label>
           <div className="relative mt-2.5">
             <Globe2 aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7b877b]" size={19} />

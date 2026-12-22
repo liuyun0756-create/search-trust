@@ -54,7 +54,7 @@ describe("BusinessMatchStep interactions", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Public identity is aligned" })).toBeInTheDocument();
-    expect(screen.getByText("4 public fields compared")).toBeInTheDocument();
+    expect(screen.getByText("3 public fields compared").closest("details")).not.toHaveAttribute("open");
     expect(screen.getByText("Names match.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Continue with this scope/ }));
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
@@ -105,7 +105,8 @@ describe("BusinessMatchStep interactions", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Identity conflict needs review" })).toBeInTheDocument();
-    expect(screen.getByText("The public names point to different businesses.")).toBeInTheDocument();
+    expect(screen.getByText("The public names point to different businesses.").closest("details")).toHaveAttribute("open");
+    expect(screen.queryByText("Service area", { selector: "p" })).toBeNull();
   });
 
   it("restores the last confirmed scope and clears stale coordinates when the market label changes", async () => {
@@ -158,6 +159,7 @@ describe("missing observations and real identity conflicts", () => {
     };
     render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={TRACEABLE_GBP_URL} onConfirm={vi.fn()} onEditSource={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Public evidence is incomplete" })).toBeVisible();
+    screen.getByText("Compare website and profile details").click();
     expect(screen.getByText("Not verified")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Identity conflict needs review" })).not.toBeInTheDocument();
   });
@@ -171,6 +173,7 @@ describe("missing observations and real identity conflicts", () => {
     };
     render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={TRACEABLE_GBP_URL} onConfirm={vi.fn()} onEditSource={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Check the selected profile" })).toBeVisible();
+    screen.getByText("Compare website and profile details").click();
     expect(screen.getByText("Different observed values")).toBeVisible();
   });
 });
@@ -200,10 +203,10 @@ describe("branch identity and contact quality are separate", () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={null} onConfirm={onConfirm} onEditSource={vi.fn()} />);
-    expect(screen.getByRole("heading", {name:"Business profile matched"})).toBeVisible();
-    expect(screen.getByText(/\+ domain/)).toBeVisible();
-    expect(screen.getByText("Partial match")).toBeVisible();
-    expect(screen.getByText(/tracking number/)).toBeVisible();
+    expect(screen.getByText(/^Matched:/)).toHaveTextContent(preflight.identity_candidates[0].business.business_name);
+    expect(screen.getByText(id.startsWith("cid") ? /CID and website domain/ : /Place ID and website domain/)).toBeVisible();
+    expect(screen.queryByText(/field by field/)).toBeNull();
+    expect(screen.queryByText(/manual confirmation/)).toBeNull();
     expect(screen.queryByText("0/4")).toBeNull();
     await user.clear(screen.getByLabelText("Public GBP"));
     await user.type(screen.getByLabelText("Public GBP"), "https://www.google.com/maps?" + id.slice(0,-1) + "6");
@@ -220,7 +223,7 @@ describe("branch identity and contact quality are separate", () => {
     const preflight=allbritten();
     preflight.identity_candidates[0].requires_confirmation = true;
     render(<BusinessMatchStep preflight={preflight} submittedGbpUrl={null} onConfirm={vi.fn()} onEditSource={vi.fn()} />);
-    expect(screen.queryByText("Business profile matched")).toBeNull();
+    expect(screen.queryByText(/^Matched:/)).toBeNull();
     expect(screen.getByText("Unverified")).toBeVisible();
   });
 });
