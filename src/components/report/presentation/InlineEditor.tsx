@@ -39,8 +39,7 @@ type Props = {
   approved: boolean;
   frozen?: PublicDocument;
   legacy?: ReactNode;
-  evidenceHref?:string;
-  delivery?: ReactNode;
+  evidenceHref?: string;
 };
 type Check = {
   document: PublicDocument;
@@ -51,7 +50,9 @@ type Check = {
 function Modal({
   children,
   close,
+  drawer = false,
 }: {
+  drawer?: boolean;
   children: ReactNode;
   close: () => void;
 }) {
@@ -62,6 +63,8 @@ function Modal({
   return (
     <dialog
       ref={ref}
+      className={drawer ? css.drawer : undefined}
+      aria-label={drawer ? "Send to client" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -132,11 +135,10 @@ function BrandForm({
   initial: Brand;
   defaults: Brand;
   close: () => void;
-  save: (b: Brand, d: boolean) => void;
+  save: (b: Brand) => void;
 }) {
   const [brand, set] = useState(initial),
     [error, fail] = useState(""),
-    [remember, keep] = useState(false),
     [reading, busy] = useState(false);
   async function upload(f: File) {
     fail("");
@@ -206,23 +208,19 @@ function BrandForm({
           </button>
         </div>
       )}
-      <label>
-        <input
-          type="checkbox"
-          checked={remember}
-          onChange={(e) => keep(e.target.checked)}
-        />{" "}
-        Also save as account default on save or approval
-      </label>
+      <p>
+        Saved to your account for future reports. Existing links keep their
+        original branding.
+      </p>
       {error && <p role="alert">{error}</p>}
       <div className={css.buttons}>
         <button onClick={close}>Cancel</button>
         <button
           disabled={reading || !!error}
           className={css.primary}
-          onClick={() => save(brand, remember)}
+          onClick={() => save(brand)}
         >
-          Apply brand
+          Save brand
         </button>
       </div>
     </Modal>
@@ -237,8 +235,7 @@ export function InlineEditor({
   approved,
   frozen,
   legacy,
-  evidenceHref="?view=advisor",
-  delivery,
+  evidenceHref = "?view=advisor",
 }: Props) {
   const [editing, toggle] = useState(false),
     [sheet, setSheet] = useState(initial),
@@ -252,12 +249,17 @@ export function InlineEditor({
     [message, say] = useState("");
   const [preview, review] = useState<Check | null>(null),
     [ack, confirmOmission] = useState(false);
-  const reloading = useRef(false);
+  const [panel, showPanel] = useState(false);
+  const [approvedAt, setApprovedAt] = useState(approved ? revision : null);
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const readyToSend = !dirty && current === approvedAt;
+  const active = useRef(false);
+
   const attempt = useRef<string | null>(null);
   useEffect(() => {
     if (!dirty) return;
     const guard = (e: BeforeUnloadEvent) => {
-      if (reloading.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -267,6 +269,8 @@ export function InlineEditor({
   function change(edits: Edit[], brand = sheet.brand) {
     attempt.current = null;
     mark(true);
+    setFailed(false);
+    setUrl("");
     say("");
     setSheet({ edits, brand });
     review(null);
@@ -305,121 +309,265 @@ export function InlineEditor({
       ),
     );
   }
-  async function send(operation: "proof" | "draft" | "preview" | "approve") {
-    if (busy) return;
-    if (!validSheet(sources, sheet)) {
-      say(
-        "Check for empty blocks, unsupported text or a hidden report. Keep at least one visible block.",
-      );
-      return;
-    }
-    lock(true);
-    say("");
-    attempt.current ??= crypto.randomUUID();
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          operation,
-          expected: current,
-          sheet,
-          requestId: attempt.current,
-          asDefault,
-          digest: preview?.digest,
-          ack,
-        }),
-      });
-      if (!response.ok) {
-        say(
-          response.status === 409
-            ? "The saved report changed. Reload before approving."
-            : "Unable to save. Check the text and logo, then try again.",
-        );
-        return;
-      }
-      if (operation === "proof") {
-        await saveCapabilityPdf(response);
-        return;
-      }
-      const result = await response.json();
-      if (operation === "preview") {
-        review(result);
-        toggle(true);
-        window.scrollTo?.(0,0);
-        return;
-      }
-      if (operation === "approve") {
-        attempt.current = null;
-        reloading.current = true;
-        window.location.reload();
-        return;
-      }
-      if (asDefault) setAccount(sheet.brand);
-      remember(false);
-      attempt.current = null;
-      setRevision(current + 1);
-      mark(false);
-      say(`Draft saved · revision ${current + 1}`);
-    } catch {
-      say("Connection interrupted. Try again; your edits are still here.");
-    } finally {
-      if (!reloading.current) lock(false);
-    }
-  }
-  const readyToSend=approved && !dirty && current===revision;
-  const [sendMenu,setSendMenu]=useState(false);
   const doc =
     current === revision && !dirty && frozen ? frozen : publish(sources, sheet);
+  const paper =
+    legacy && !dirty && current === revision ? (
+      legacy
+    ) : (
+      <PublicPaper document={doc} />
+    );
+
+  // Use the existing optimistic revision and digest checks. Do not infer an
+  // approval from a successful preview or from a failed delivery request.
+  async function run(work: () => Promise<void>) {
+    if (active.current) return;
+    active.current = true;
+    lock(true);
+    say("");
+    try {
+      await work();
+    } catch (error) {
+      if (dirty) setFailed(true);
+      say(
+        error instanceof Error
+          ? error.message
+          : "Connection interrupted. Please retry.",
+      );
+    } finally {
+      active.current = false;
+      lock(false);
+    }
+  }
+  async function request(
+    operation: "preview" | "draft" | "approve",
+    expected: number,
+  ) {
+    if (!validSheet(sources, sheet))
+      throw Error(
+        "Check text, logo and hidden blocks. Keep at least one visible block.",
+      );
+    attempt.current ??= crypto.randomUUID();
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        operation,
+        expected,
+        sheet,
+        requestId: attempt.current,
+        asDefault,
+        digest: preview?.digest,
+        ack,
+      }),
+    });
+    if (!response.ok)
+      throw Error(
+        response.status === 409
+          ? "The saved report changed. Reload before sending."
+          : "Could not save this version. Check your edits and retry.",
+      );
+    const result = await response.json();
+    if (operation === "preview") {
+      if (
+        !result.digest ||
+        !result.document ||
+        !Array.isArray(result.notes) ||
+        typeof result.technical !== "boolean"
+      )
+        throw Error("Could not verify this preview.");
+      review(result);
+    } else {
+      if (!result.revisionId)
+        throw Error(
+          "Could not verify the saved revision. Reload before sending.",
+        );
+      attempt.current = null;
+      if (asDefault) setAccount(sheet.brand);
+      remember(false);
+      mark(false);
+      setFailed(false);
+      setRevision(expected + 1);
+      if (operation === "approve") setApprovedAt(expected + 1);
+    }
+  }
+  function save() {
+    return run(async () => {
+      await request("draft", current);
+      say("Draft saved · revision " + (current + 1));
+    });
+  }
+  // Edits are local until applied; only one version write may be in flight.
+  // Never blindly repeat an ambiguous write after a disconnect.
+  useEffect(() => {
+    if (!dirty || failed || busy || field || branding) return;
+    const timer = setTimeout(() => void save(), 350);
+    return () => clearTimeout(timer);
+  }, [sheet, dirty, failed, busy, field, branding]);
+  useEffect(() => {
+    if (panel && !readyToSend && !dirty && !preview && !active.current) {
+      void run(() => request("preview", current));
+    }
+  }, [panel, readyToSend, dirty, preview, current]);
+
+  async function deliver(kind: "link" | "pdf") {
+    if (dirty || (!readyToSend && (!preview || (preview.technical && !ack))))
+      return;
+    await run(async () => {
+      let expectedRevision = current;
+      if (!readyToSend) {
+        await request("approve", current);
+        expectedRevision++;
+      }
+      const base = endpoint.replace(/\/presentation$/, "");
+      const post = (path: string) =>
+        fetch(base + path, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedRevision }),
+        });
+      if (kind === "pdf") {
+        await saveCapabilityPdf(await post("/client-pdf"));
+        say("Downloaded approved revision " + expectedRevision + ".");
+        return;
+      }
+      let link = url;
+      if (!link) {
+        const response = await post("/client-shares");
+        if (!response.ok)
+          throw Error(
+            "Could not create the link. Check shared links before retrying.",
+          );
+        const parsed = new URL((await response.json()).url);
+        if (
+          parsed.origin !== window.location.origin ||
+          parsed.pathname !== "/share" ||
+          parsed.search ||
+          parsed.username ||
+          parsed.password ||
+          !/^#[A-Za-z0-9_-]{43}$/.test(parsed.hash)
+        )
+          throw Error("Could not verify the share link.");
+        link = parsed.toString();
+        setUrl(link);
+      }
+      try {
+        await navigator.clipboard.writeText(link);
+        say(
+          "Link copied. Anyone with this link can read this revision for 30 days.",
+        );
+      } catch {
+        say("Link ready. Select and copy it below.");
+      }
+    });
+  }
+  const canDeliver =
+    !busy &&
+    !dirty &&
+    (readyToSend || (!!preview && (!preview.technical || ack)));
+  const status = message && (
+    <p role="status" className={css.notice}>
+      {message}
+    </p>
+  );
+  const retry = failed && (
+    <button disabled={busy} onClick={() => void save()}>
+      Retry save
+    </button>
+  );
   return (
     <div className={css.work}>
-      {!preview && <header className={css.actionHeader}>
+      <header className={css.actionHeader}>
         <div className={css.topRow}>
           <a href="/reports">← Cases</a>
-          <span className={css.state}>{dirty ? "Unsaved changes" : readyToSend ? "Approved · Revision "+current : current ? "Draft · Revision "+current : "Original · Not approved"}</span>
-          {editing ? <>
-            <button disabled={busy} onClick={()=>toggle(false)}>Exit edit mode</button>
-            <button disabled={busy || !dirty} onClick={()=>send("draft")}>Save draft</button>
-            <button disabled={busy} onClick={()=>brand(true)}>Brand</button>
-            <button disabled={busy} className={css.primary} onClick={()=>send("preview")}>Review &amp; approve</button>
-          </> : <>
-            <button disabled={busy} className={css.primary} onClick={()=>{toggle(true);setSendMenu(false);}}>Edit</button>
-            <button className={css.sendMenu} aria-expanded={sendMenu} onClick={()=>setSendMenu(!sendMenu)}>Send ▾</button>
-            <div className={css.sendActions} data-open={sendMenu}>
-              {readyToSend && delivery ? delivery : <>
-                <button disabled={busy} onClick={()=>send("preview")}>Share link</button>
-                <button disabled={busy} onClick={()=>send("preview")}>Download PDF</button>
-              </>}
-            </div>
-          </>}
+          <span aria-live="polite" className={css.state}>
+            {dirty
+              ? failed
+                ? "Not saved"
+                : "Saving…"
+              : readyToSend
+                ? "Approved · Revision " + current
+                : current
+                  ? "Draft · Revision " + current
+                  : "Original · Not approved"}
+          </span>
+          <button disabled={busy} onClick={() => toggle(!editing)}>
+            {editing ? "Exit edit mode" : "Edit"}
+          </button>
+          <button
+            disabled={busy || dirty}
+            className={css.primary}
+            onClick={() => {
+              say("");
+              showPanel(true);
+            }}
+          >
+            Send to client
+          </button>
         </div>
         <nav aria-label="Report reading view" className={css.viewTabs}>
-          <span aria-current="page">Client report</span><a href={evidenceHref}>Evidence</a>
-          {editing ? <><button disabled={busy} onClick={()=>add("issue")}>+ Issue</button>
-            <button disabled={busy} onClick={()=>add("strength")}>+ Strength</button></>
-            : !readyToSend && <small>Review and approve before sharing or downloading.</small>}
+          <span aria-current="page">Client report</span>
+          <a href={evidenceHref}>Evidence</a>
+          {editing && (
+            <>
+              <button disabled={busy} onClick={() => add("issue")}>
+                + Issue
+              </button>
+              <button disabled={busy} onClick={() => add("strength")}>
+                + Strength
+              </button>
+            </>
+          )}
         </nav>
-      </header>}
-      {message && <p role="status" className={css.notice}>{message}</p>}
-      {preview ? (
-        <>
-          <PublicPaper document={preview.document} />
-          <div className={css.buttons}>
-            <button disabled={busy} onClick={() => send("proof")}>
-              Preview PDF
+        {!panel && (
+          <>
+            {status}
+            {retry}
+          </>
+        )}
+      </header>
+      {panel && (
+        <Modal
+          drawer
+          close={() => {
+            if (!busy) showPanel(false);
+          }}
+        >
+          <div className={css.topRow}>
+            <h2 className={css.state}>Send to client</h2>
+            <button disabled={busy} onClick={() => showPanel(false)}>
+              Close
             </button>
-            <strong>Review before approval · revision {current + 1}</strong>
           </div>
-          <p>
-            Only the report above will be sent. Existing links stay on their
-            approved version.
-          </p>
-          {preview.notes.map((s, i) => (
-            <p className={css.notice} key={i}>
-              {s}
-            </p>
-          ))}
-          {preview.technical && (
+          <details className={css.preview} open>
+            <summary>Client preview</summary>
+            <div>
+              {!readyToSend && preview ? (
+                <PublicPaper document={preview.document} />
+              ) : (
+                paper
+              )}
+            </div>
+          </details>
+          <div className={css.brandRow}>
+            <div>
+              <strong>Brand settings</strong>
+              <p>
+                {sheet.brand.name || "Add your name or logo"} · Link and PDF
+              </p>
+            </div>
+            <button disabled={busy || dirty} onClick={() => brand(true)}>
+              Edit brand
+            </button>
+          </div>
+          {!readyToSend &&
+            preview?.notes.map((note, i) => (
+              <p className={css.notice} key={i}>
+                {note}
+              </p>
+            ))}
+          {!readyToSend && preview?.technical && (
             <label>
               <input
                 type="checkbox"
@@ -429,143 +577,153 @@ export function InlineEditor({
               I reviewed the hidden technical issue.
             </label>
           )}
+          <p className={css.explain}>
+            {readyToSend
+              ? "Approved revision " + current + "."
+              : "Copying or downloading approves and locks this version."}{" "}
+            Existing links stay on their original version.
+          </p>
           <div className={css.buttons}>
             <button
-              disabled={busy}
-              onClick={() => {
-                review(null);
-                confirmOmission(false);
-              }}
-            >
-              Back to editing
-            </button>
-            <button
               className={css.primary}
-              disabled={busy || (preview.technical && !ack)}
-              onClick={() => send("approve")}
+              disabled={!canDeliver}
+              onClick={() => void deliver("link")}
             >
-              Approve this version
+              Copy link
+            </button>
+            <button disabled={!canDeliver} onClick={() => void deliver("pdf")}>
+              Download PDF
             </button>
           </div>
+          {status}
+          {retry}
+          {panel && !readyToSend && !preview && !dirty && !busy && message && (
+            <button onClick={() => void run(() => request("preview", current))}>
+              Retry preview
+            </button>
+          )}
+          {url && (
+            <label>
+              Client link
+              <input readOnly value={url} onFocus={(e) => e.target.select()} />
+            </label>
+          )}
+          <a className={css.manage} href={evidenceHref + "#delivery"}>
+            Manage shared links
+          </a>
+        </Modal>
+      )}
+      {editing ? (
+        <>
+          <fieldset disabled={busy}>
+            <Paper brand={sheet.brand}>
+              {sheet.edits.map((item, i) => {
+                const b = resolveBlock(sources, item),
+                  src = sources.find((s) => s.id === item.id),
+                  notes = warnings(sources, item);
+                const custom = !!customKind(item.id);
+                return (
+                  <section
+                    key={item.id}
+                    className={css.editing}
+                    aria-label={item.id}
+                  >
+                    <div className={css.tools}>
+                      <span data-check={!!notes.length}>
+                        {custom ? "Advisor added · " : ""}
+                        {notes.length ? "Needs verification" : "Confirmed"}
+                        {src?.service ? " · " + src.service : null}
+                      </span>
+                      <button
+                        aria-pressed={!item.hidden}
+                        onClick={() => hide(item)}
+                      >
+                        {item.hidden ? "Show" : "Hide"}
+                      </button>
+                      <button
+                        disabled={i === 0}
+                        aria-label="Move up"
+                        onClick={() => move(i, i - 1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        disabled={i === sheet.edits.length - 1}
+                        aria-label="Move down"
+                        onClick={() => move(i, i + 1)}
+                      >
+                        ↓
+                      </button>
+                      <button onClick={() => edit(item)}>Edit text</button>
+                      {src ? (
+                        <button
+                          onClick={() =>
+                            change(
+                              sheet.edits.map((e) =>
+                                e === item ? original(src) : e,
+                              ),
+                            )
+                          }
+                        >
+                          Restore
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() =>
+                            change(sheet.edits.filter((e) => e !== item))
+                          }
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    {item.hidden ? (
+                      <p>Hidden · {b.text[0]}</p>
+                    ) : (
+                      <ReadingBlock block={b} />
+                    )}
+                    {!item.hidden &&
+                      notes.map((s, j) => (
+                        <p key={j} className={css.notice}>
+                          {s}
+                        </p>
+                      ))}
+                  </section>
+                );
+              })}
+            </Paper>
+          </fieldset>
         </>
       ) : (
-        <>
-          {editing ? (
-            <>
-              <fieldset disabled={busy}>
-                <Paper brand={sheet.brand}>
-                  {sheet.edits.map((item, i) => {
-                    const b = resolveBlock(sources, item),
-                      src = sources.find((s) => s.id === item.id),
-                      notes = warnings(sources, item);
-                    const custom = !!customKind(item.id);
-                    return (
-                      <section
-                        key={item.id}
-                        className={css.editing}
-                        aria-label={item.id}
-                      >
-                        <div className={css.tools}>
-                          <span data-check={!!notes.length}>
-                            {custom ? "Advisor added · " : ""}
-                            {notes.length ? "Needs verification" : "Confirmed"}
-                            {src?.service ? " · "+src.service:null}
-                          </span>
-                          <button
-                            aria-pressed={!item.hidden}
-                            onClick={() => hide(item)}
-                          >
-                            {item.hidden ? "Show" : "Hide"}
-                          </button>
-                          <button
-                            disabled={i === 0}
-                            aria-label="Move up"
-                            onClick={() => move(i, i - 1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            disabled={i === sheet.edits.length - 1}
-                            aria-label="Move down"
-                            onClick={() => move(i, i + 1)}
-                          >
-                            ↓
-                          </button>
-                          <button onClick={() => edit(item)}>Edit text</button>
-                          {src ? (
-                            <button
-                              onClick={() =>
-                                change(
-                                  sheet.edits.map((e) =>
-                                    e === item ? original(src) : e,
-                                  ),
-                                )
-                              }
-                            >
-                              Restore
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() =>
-                                change(sheet.edits.filter((e) => e !== item))
-                              }
-                            >
-                              Remove
-                            </button>
-                          )}
-                        </div>
-                        {item.hidden ? (
-                          <p>Hidden · {b.text[0]}</p>
-                        ) : (
-                          <ReadingBlock block={b} />
-                        )}
-                        {!item.hidden &&
-                          notes.map((s, j) => (
-                            <p key={j} className={css.notice}>
-                              {s}
-                            </p>
-                          ))}
-                      </section>
-                    );
-                  })}
-                </Paper>
-              </fieldset>
-            </>
-          ) : legacy && !dirty && current === revision ? (
-            legacy
-          ) : (
-            <PublicPaper document={doc} />
-          )}
-          {field && (
-            <TextEditor
-              block={field}
-              sources={sources}
-              close={() => edit(null)}
-              save={(v) => {
-                change(
-                  sheet.edits.some((e) => e.id === v.id)
-                    ? sheet.edits.map((e) => (e.id === v.id ? v : e))
-                    : insertAfterGroup(sheet.edits, v, sources),
-                );
-                edit(null);
-              }}
-            />
-          )}
-          {branding && (
-            <BrandForm
-              initial={sheet.brand}
-              defaults={account}
-              close={() => brand(false)}
-              save={(b, d) => {
-                remember(d);
-                change(sheet.edits, b);
-                brand(false);
-              }}
-            />
-          )}
-        </>
+        paper
       )}
-
+      {field && (
+        <TextEditor
+          block={field}
+          sources={sources}
+          close={() => edit(null)}
+          save={(v) => {
+            change(
+              sheet.edits.some((e) => e.id === v.id)
+                ? sheet.edits.map((e) => (e.id === v.id ? v : e))
+                : insertAfterGroup(sheet.edits, v, sources),
+            );
+            edit(null);
+          }}
+        />
+      )}
+      {branding && (
+        <BrandForm
+          initial={sheet.brand}
+          defaults={account}
+          close={() => brand(false)}
+          save={(b) => {
+            remember(true);
+            change(sheet.edits, b);
+            brand(false);
+          }}
+        />
+      )}
     </div>
   );
 }
