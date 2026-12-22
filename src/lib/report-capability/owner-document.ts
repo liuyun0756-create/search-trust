@@ -1,4 +1,5 @@
 import { supportsPresentation, presentationSources } from "./presentation/sources";
+import { searchLabels } from "./presentation/search-labels";
 import { isCustomerReport } from "./customer-report-version";
 import { editableVisibility } from "./action-visibility";
 import { projectCapabilityReport } from "./projection";
@@ -32,7 +33,7 @@ export async function loadCapabilityOwnerDocument(
     ? await repository.serviceEvidence?.(report) : undefined;
   const serviceDefault = report.customer_narrative?.industry?.mode_hint === "service_area";
   return {
-    branchSource, serviceDefault, inline, sources: inline && clientView ? presentationSources(report, editable, site) : undefined,
+    branchSource, serviceDefault, inline, sources: inline && clientView ? searchLabels(presentationSources(report, editable, site)) : undefined,
     presentation: revision?.presentation,
     compactCustomer,
     document: projectCapabilityReport(report, approved?.content, !!approved || compactCustomer, site),

@@ -88,7 +88,7 @@ export default async function ReportV22Page({
           initial={{brand:snapshot?.document.brand ?? defaults, edits:snapshot?.edits.items ?? capability.sources.map(original)}}
           frozen={snapshot?.document}
           legacy={!snapshot && capability.hasApproved ? <CapabilityReportDocument document={capability.document}/> : undefined}
-          delivery={<CapabilityDeliveryActions toolbar whiteLabel={!!snapshot} caseId={caseId} reportId={reportId} revision={capability.deliveryRevision} approved={capability.hasApproved}/>}/>
+          />
       </main>;
     }
     if (capability.compactCustomer) return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">

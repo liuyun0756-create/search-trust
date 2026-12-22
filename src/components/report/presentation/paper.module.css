@@ -274,3 +274,23 @@
   .work :is(button,a,input,textarea,[id]) {scroll-margin-top:270px;}
 }
 @media print {.actionHeader {display:none;}}
+.work dialog.drawer {
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(640px, 100vw);
+  max-width: 100vw;
+  border-radius: 0;
+  padding: clamp(16px, 4vw, 30px);
+  box-shadow: -12px 0 40px #123f351f;
+}
+.drawer .state {color:#183d36}
+.preview summary {cursor:pointer;font-weight:600;padding-bottom:10px}
+.preview > div {max-height:42dvh;overflow:auto;border:1px solid #d6e3df;border-radius:10px;}
+.preview .paper {padding:20px;border:0;}
+.brandRow {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0;padding:16px;background:#f1f6f4;border-radius:10px}
+.brandRow p,.explain {color:#516460;font-size:14px}
+.brandRow button {flex:none}
+.drawer .buttons button {flex:1;min-height:44px}
+.drawer a.manage {display:inline-block;border:0;text-decoration:underline;padding-left:0;margin-top:16px}
