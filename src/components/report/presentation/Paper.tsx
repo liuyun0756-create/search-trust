@@ -1,3 +1,4 @@
+import { searchLegend } from "@/lib/report-capability/presentation/search-labels";
 import type { ReactNode } from "react";
 import type {
   Block,
@@ -29,8 +30,10 @@ export function Paper({
 }
 export function ReadingBlock({
   block: { text: t, kind, columns },
+  showSearchLegend = false,
 }: {
   block: Block;
+  showSearchLegend?: boolean;
 }) {
   if (kind === "title") return <h1>{t[0]}</h1>;
   if (kind === "lead") return <p className={css.lead}>{t[0]}</p>;
@@ -50,6 +53,13 @@ export function ReadingBlock({
                   </th>
                 ))}
               </tr>
+              {showSearchLegend && kind === "search" && (
+                <tr>
+                  <td colSpan={columns} className={css.subtitle}>
+                    {searchLegend}
+                  </td>
+                </tr>
+              )}
             </thead>
             <tbody>
               {Array.from({ length: rows.length / columns - 1 }, (_, i) => (
@@ -85,12 +95,18 @@ export function ReadingBlock({
     </div>
   );
 }
-export function PublicPaper({ document }: { document: PublicDocument }) {
+export function PublicPaper({
+  document,
+  showSearchLegend,
+}: {
+  document: PublicDocument;
+  showSearchLegend?: boolean;
+}) {
   return (
     <Paper brand={document.brand}>
       {document.blocks.map((b, i) => (
         <section key={i}>
-          <ReadingBlock block={b} />
+          <ReadingBlock block={b} showSearchLegend={showSearchLegend} />
         </section>
       ))}
     </Paper>

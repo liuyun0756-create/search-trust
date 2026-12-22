@@ -198,12 +198,12 @@ export function ownerSources(
   site?: import("../service-page").ServiceEvidence,
   stored?: Snapshot | null,
 ) {
-  const next=searchLabels(readableBlocks(report,presentationSources(namedPeers(report),revision,site)));
+  const next=searchLabels(readableBlocks(report,presentationSources(namedPeers(report),revision,site)),report);
   const sheet=stored && {brand:stored.document.brand,edits:stored.edits.items};
   // Older edits may have the wider comparison grid. Never reinterpret its cells
   // using a shorter stride, even if the owner hid the table.
   if (!validSheet(next,sheet ?? {brand:blank, edits:next.map(original)})) {
-    return presentationSources(report,revision,site);
+    return searchLabels(presentationSources(report,revision,site),report);
   }
   return next;
 }

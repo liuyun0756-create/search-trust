@@ -1,4 +1,4 @@
-import {searchLabels} from "@/lib/report-capability/presentation/search-labels";
+import {searchLabels, searchLegend} from "@/lib/report-capability/presentation/search-labels";
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from "vitest";
 import {render,screen,fireEvent,waitFor} from "@testing-library/react";
@@ -87,13 +87,13 @@ it("does not deliver on an approval conflict",async()=>{
 });
 
 it("uses the same status wording on the page and Send preview, without rewriting approved content", async()=>{
- const defaults=searchLabels(sources);
+ const defaults=searchLabels(sources,report);
  const sheet={brand:blank,edits:defaults.map(original)};
  const preview=publish(defaults,sheet);
  expect(JSON.stringify(doc)).toContain("Not seen in the sample");
  expect(JSON.stringify(preview)).not.toContain("Not seen in the sample");
- expect(JSON.stringify(preview)).toContain("Not assessed");
- expect(JSON.stringify(preview)).toContain("Not seen on the sampled first page");
+ expect(JSON.stringify(preview)).toContain("Not in top 1");
+ expect(JSON.stringify(preview)).not.toContain("Not seen on the sampled first page");
  expect(publish(defaults,initial)).toEqual(doc);
  const {request}=mockDelivery();
  request.mockResolvedValueOnce(Response.json({document:preview,digest:"verified",notes:[],technical:false}));
@@ -101,5 +101,7 @@ it("uses the same status wording on the page and Send preview, without rewriting
  click("Send to client");
  await waitFor(()=>expect(screen.getByRole("button",{name:"Copy link"})).toBeEnabled());
  expect(screen.queryByText("Not seen in the sample")).toBeNull();
- expect(screen.getAllByText("Not assessed").length).toBeGreaterThan(1);
+ expect(screen.getAllByText(/^Not in top 1( · |$)/)).toHaveLength(6);
+ expect(screen.getAllByText(searchLegend)).toHaveLength(2);
+ for(const note of screen.getAllByText(searchLegend)) expect(note.closest("thead")).not.toBeNull();
 });
