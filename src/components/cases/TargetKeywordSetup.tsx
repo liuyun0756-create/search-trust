@@ -67,7 +67,7 @@ export function TargetKeywordSetup({industry=false,caseId,scope,preflight,value,
   finally{setBusy(false);}
  }
  return <section aria-label="Target keyword setup" className="space-y-6">
-  <div><p className="text-xs font-bold text-[#718218]">02 / Confirm the business and target keywords</p><h1 className="mt-3 text-3xl font-semibold">Target keywords ({range})</h1>
+  <div><p className="text-xs font-bold text-[#718218]">02 / Business &amp; keywords</p><h1 className="mt-3 text-3xl font-semibold">Target keywords ({range})</h1>
    <p className="mt-3 text-sm">{scope.primary_service} · {scope.target_market.display_name}</p>
    <p className="mt-2 text-sm text-[#52685b]">Edit and order the exact queries to sample. Suggestions need SEO confirmation; they do not indicate search volume or ranking. Saving is free.</p></div>
   {!caseId?<div><p role="status">{caseMessage}</p><button type="button" onClick={onRetryCase} className="min-h-11 underline">Retry saving Case</button></div>:null}

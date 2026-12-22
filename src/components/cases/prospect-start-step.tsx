@@ -35,7 +35,7 @@ export function ProspectStartStep({ business, status, message, caseReady, covere
       <div className="mb-7">
         <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">03 / {ANALYSIS_STEP}</p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.045em] text-[#172017] sm:text-[42px]">{ANALYSIS_STEP}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657165]">Check the business and target market below. Starting the report uses 1 credit.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657165]">Check the business and target market below.{" "}{covered ? "Your credit is already reserved. Resuming costs nothing extra." : "Starting the report uses 1 credit."}</p>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#e3eae2] bg-white text-[#1d2a22] lg:grid lg:grid-cols-[1fr_310px]">

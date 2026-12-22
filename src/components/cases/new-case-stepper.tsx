@@ -1,3 +1,4 @@
+import {workflowCreditCopy, type WorkflowCreditState} from "./workflow-credit-copy";
 import { Check } from "lucide-react";
 
 import type { WorkspaceStage } from "@/lib/preflight-v22";
@@ -5,10 +6,10 @@ import type { WorkspaceStage } from "@/lib/preflight-v22";
 export const ANALYSIS_STEP = "Review and start analysis";
 
 const steps = [
-  { label: "Scope", detail: "Choose the work and website" },
-  { label: "Business", detail: "Confirm the public identity" },
-  { label: ANALYSIS_STEP, mobileLabel: "Analysis", detail: "Uses 1 credit" },
-  { label: "Evidence & report", mobileLabel: "Report", detail: "Review boundaries and build" },
+  { label: "Website", detail: "Enter the business website" },
+  { label: "Business & keywords", mobileLabel: "Business & terms", detail: "Check the profile and search terms" },
+  { label: ANALYSIS_STEP, mobileLabel: "Review & start", detail: "Uses 1 credit" },
+  { label: "Report", detail: "Review your findings" },
 ];
 
 function activeIndex(stage: WorkspaceStage) {
@@ -18,7 +19,7 @@ function activeIndex(stage: WorkspaceStage) {
   return 3;
 }
 
-export function NewCaseStepper({ stage }: { stage: WorkspaceStage }) {
+export function NewCaseStepper({ stage, creditState = "free" }: { stage: WorkspaceStage; creditState?: WorkflowCreditState }) {
   const current = activeIndex(stage);
   return (
     <nav aria-label="New Case progress" className="border-b border-[#e3eae2] px-5 py-5 lg:border-b-0 lg:px-0 lg:py-0">
@@ -43,11 +44,11 @@ export function NewCaseStepper({ stage }: { stage: WorkspaceStage }) {
                 </span>
                 <span className="hidden min-w-0 lg:block">
                   <span className={`block text-sm font-semibold ${active ? "text-[#26432e]" : complete ? "text-[#4f6654]" : "text-[#8b998d]"}`}>{step.label}</span>
-                  <span className={`mt-0.5 block text-[11px] leading-4 ${active ? "text-[#617b65]" : "text-[#a0aca0]"}`}>{step.detail}</span>
+                  <span className={`mt-0.5 block text-[11px] leading-4 ${active ? "text-[#617b65]" : "text-[#a0aca0]"}`}>{index === 2 && creditState !== "free" ? workflowCreditCopy[creditState].badge : step.detail}</span>
                 </span>
               </div>
               <span className={`mt-2 block h-0.5 rounded-full lg:hidden ${complete || active ? "bg-[#67a16e]" : "bg-[#e3eae2]"}`} />
-              <span className={`mt-1 block truncate text-[9px] font-semibold lg:hidden ${active ? "text-[#26432e]" : complete ? "text-[#617b65]" : "text-[#9aa79a]"}`}>{"mobileLabel" in step ? step.mobileLabel : step.label}</span>
+              <span className={`mt-1 block text-[10px] leading-tight font-semibold lg:hidden ${active ? "text-[#26432e]" : complete ? "text-[#617b65]" : "text-[#9aa79a]"}`}>{"mobileLabel" in step ? step.mobileLabel : step.label}</span>
             </li>
           );
         })}

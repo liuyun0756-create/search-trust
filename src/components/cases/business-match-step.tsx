@@ -60,18 +60,17 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
 
   const primaryLocationBase = initialPrimaryLocation;
   const targetMarketBase = initialTargetMarket;
-  const comparisons = candidate?.field_comparisons ?? [];
+  const comparisons = (candidate?.field_comparisons ?? []).filter(c => c.field !== "service_area");
   const hasMissingEvidence = comparisons.some(c => displayStatus(c) === "error");
   const hasDifference = comparisons.some(c => displayStatus(c) === "not_matched");
   const hasPartialMatch = comparisons.some(c => displayStatus(c) === "partial_match");
-  const strong = !conflict && !!branch && !candidate.requires_confirmation;
+  const strong = !conflict && !!branch && !candidate.requires_confirmation &&
+    preflight.identity_candidates.length === 1 && (preflight.branch_options?.length ?? 0) <= 1;
   const verdict = !candidate
     ? { label: "Manual confirmation required", detail: "No complete public identity was formed automatically. Confirm every Case field below and provide a traceable GBP listing.", tone: "attention" }
     : conflict
       ? { label: "Identity conflict needs review", detail: "The website domain or listing ID conflicts with the selected profile. Check the branch before continuing.", tone: "conflict" }
-      : strong
-        ? { label: "Business profile matched", detail: "The listing ID and website domain identify this business. Review contact details separately. This automatic match is not a manual confirmation.", tone: "aligned" }
-        : hasDifference || candidate.requires_confirmation
+      : hasDifference || candidate.requires_confirmation || preflight.identity_candidates.length > 1 || (preflight.branch_options?.length ?? 0) > 1
           ? { label: "Check the selected profile", detail: "Check the listing and website before continuing. Different contact details alone do not establish an identity conflict.", tone: "attention" }
           : hasMissingEvidence
             ? { label: "Public evidence is incomplete", detail: "A missing observation does not establish a business mismatch. Confirm the Case details below.", tone: "attention" }
@@ -135,7 +134,7 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
     <section className="case-step-enter">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">02 / Review business details</p>
+          <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#718218]">02 / Business &amp; keywords</p>
           <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.045em] text-[#172017] sm:text-[42px]">Review the business, services and market.</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657165]">Check the website and profile below. This step saves the Case scope only.{!confirmLabel && " You can save a branch confirmation before using a credit."}</p>
         </div>
@@ -157,6 +156,12 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
         </fieldset>
       )}
 
+      {strong ? (
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#c9dfc8] bg-[#edf6ea] px-5 py-4 text-sm text-[#26432e]">
+          <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" />
+          <p><strong>Matched: {candidate.business.business_name}</strong> · {branch} and website domain</p>
+        </div>
+      ) : (
       <div className={`mb-6 grid overflow-hidden rounded-2xl border lg:grid-cols-[1fr_auto] ${verdict.tone === "conflict" ? "border-[#efdcd0] bg-[#fff8f3]" : "border-[#e3eae2] bg-white"}`}>
         <div className="px-6 py-6 sm:px-8 sm:py-7">
           <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#668a50]"><SearchCheck size={15} />Identity verdict</p>
@@ -164,12 +169,15 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#647466]">{verdict.detail}</p>
         </div>
         <div className="grid grid-cols-2 gap-px bg-[#e3eae2] text-[#26432e] lg:min-w-[250px]">
-          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{strong ? branch + " + domain" : conflict ? "Conflict" : "Review"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">branch evidence</span></div>
-          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{strong ? "high" : conflict ? "low" : "Unverified"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">identity confidence</span></div>
+          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{conflict ? "Conflict" : "Review"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">branch evidence</span></div>
+          <div className="bg-[#f2f7f1] px-5 py-5 lg:grid lg:content-center"><span className="text-2xl font-semibold">{conflict ? "low" : "Unverified"}</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[#718073]">identity confidence</span></div>
         </div>
       </div>
 
-      {candidate ? (
+      )}
+      {candidate && !strong && (
+        <details key={selectedIndex + ":" + Boolean(conflict)} open={Boolean(conflict)} className="mb-5">
+          <summary className="cursor-pointer text-sm font-semibold text-[#356b3c]">Compare website and profile details</summary>
         <section aria-labelledby="identity-evidence-title" className="mb-6 rounded-[24px] bg-white p-5 shadow-[0_18px_50px_rgba(31,39,27,0.06)] ring-1 ring-[#dfe4da] sm:p-7">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#718218]">Evidence reconciliation</p><h2 id="identity-evidence-title" className="mt-2 text-xl font-bold tracking-[-0.025em] text-[#1d281e]">Website and GBP, field by field.</h2></div>
@@ -191,7 +199,9 @@ export function BusinessMatchStep({ preflight, submittedGbpUrl, initialConfirmat
             })}
           </div>
         </section>
-      ) : (
+        </details>
+      )}
+      {!candidate && (
         <div className="mb-6 flex gap-4 rounded-[22px] bg-[#fff6dc] p-5 text-sm leading-6 text-[#72560d]"><AlertCircle className="mt-0.5 shrink-0" size={20} /><div><p className="font-bold">Public identity needs manual confirmation.</p><p className="mt-1">Enter the client scope below. Missing GBP evidence remains a blocking gap until a full traceable listing URL is provided.</p></div></div>
       )}
 
