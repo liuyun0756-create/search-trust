@@ -136,7 +136,7 @@ export function Brief({ document }: { document: PublicDocument }) {
                   <span>{x.name}</span>
                   <b>{x.label}</b>
                 </div>
-                <div className="bar">
+                <div className={"bar " + x.tone}>
                   <span style={{ width: x.width + "%" }} />
                 </div>
               </div>

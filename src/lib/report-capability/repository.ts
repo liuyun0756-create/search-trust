@@ -1,4 +1,5 @@
 import "server-only";
+import { briefPageFields, briefServicePages } from "./presentation/brief-services";
 import { serviceEvidence } from "./service-page";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canonicalDigest, canonicalJsonText } from "../verified-analysis-v22/digest";
@@ -27,17 +28,28 @@ export class CapabilityRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   // Only after the completed-report entitlement check. Never read live site HTML.
-  async serviceEvidence(report: CapabilityReport) {
+  async serviceEvidence(report: CapabilityReport, brief = false) {
     const manifest = report.input_manifest;
     const ref = manifest.snapshots.find(s => s.source_kind === "site");
     if (!ref || ref.case_id !== manifest.case_id) return;
-    const {data, error} = await this.db.from("data_snapshots")
-      .select("pages:normalized_payload->pages")
+    const read = (columns: string) => this.db.from("data_snapshots")
+      .select(columns)
       .eq("id", ref.snapshot_id).eq("case_id", manifest.case_id)
       .eq("source_type", "site").eq("payload_checksum", ref.payload_checksum)
-      .maybeSingle<{pages: unknown}>();
+      .maybeSingle<Record<string, unknown>>();
+    const {data, error} = await read("pages:normalized_payload->pages" + (brief ? "," + briefPageFields(0) : ""));
+    if (brief) checkError(error);
     if (error || !data) return serviceEvidence([]);
-    return serviceEvidence(data.pages);
+    const evidence = serviceEvidence(data.pages);
+    if (brief) {
+      if (data.url24) {
+        const more = await read(briefPageFields(25));
+        checkError(more.error);
+        Object.assign(data, more.data);
+      }
+      evidence.servicePages = briefServicePages(report, data.pages, data);
+    }
+    return evidence;
   }
 
   async mapsEvidence(report: CapabilityReport) {

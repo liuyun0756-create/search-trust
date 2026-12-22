@@ -1,23 +1,46 @@
+import path from "node:path";
 import React from "react";
-import { Document, Image, Link, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import {
+  Font,
+  Document,
+  Image,
+  Link,
+  Page,
+  Text as PdfText,
+  View,
+  StyleSheet,
+} from "@react-pdf/renderer";
 import type { PublicDocument } from "@/lib/report-capability/presentation/model";
 import { briefView } from "@/lib/report-capability/presentation/brief-view";
+Font.register({
+  family: "BriefLatin",
+  src: path.join(process.cwd(), "public/fonts/capability/lato-latin-400-normal.woff"),
+});
+Font.register({
+  family: "BriefLatinBold",
+  src: path.join(process.cwd(), "public/fonts/capability/lato-latin-700-normal.woff"),
+});
+// Per-node callback: global registration would also change approved v1 exports.
+const keepWhole = (word: string) => [word];
+function Text(props: React.ComponentProps<typeof PdfText>) {
+  return <PdfText {...props} hyphenationCallback={keepWhole} />;
+}
 const green = "#204636",
   line = "#cedbd4",
   orange = "#c33f0e",
   muted = "#435b50";
 const s = StyleSheet.create({
   page: {
-    fontFamily: "CapabilitySans",
+    fontFamily: ["BriefLatin", "CapabilitySans"],
     fontSize: 10,
     color: "#14251d",
     paddingVertical: 25,
     paddingHorizontal: 40,
     lineHeight: 1.27,
   },
-  bold: { fontFamily: "CapabilitySansBold" },
+  bold: { fontFamily: ["BriefLatinBold", "CapabilitySansBold"] },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  head: { fontFamily: "CapabilitySansBold", fontSize: 15, marginBottom: 7 },
+  head: { fontFamily: ["BriefLatinBold", "CapabilitySansBold"], fontSize: 15, marginBottom: 7 },
   tiny: { fontSize: 8, color: muted },
   band: { marginHorizontal: -40, paddingHorizontal: 40, paddingVertical: 23 },
   rail: { position: "relative", width: "48%", height: 1, backgroundColor: line },
@@ -31,7 +54,7 @@ const s = StyleSheet.create({
     textAlign: "center",
     fontSize: 8,
     paddingTop: 2,
-    fontFamily: "CapabilitySansBold",
+    fontFamily: ["BriefLatinBold", "CapabilitySansBold"],
     border: "1pt solid " + green,
     backgroundColor: "white",
   },
@@ -42,8 +65,9 @@ export function BriefPDF(doc: PublicDocument) {
     b = v.brand;
   // Let shorter result lists breathe. Leave room for the contact band, and
   // stay compact when all ten keywords and all three proposals are present.
-  const short = v.ranks.length <= 7 || v.jobs.length < 3;
-  const placePadding = v.places.length > 6 ? 8 : v.places.length === 6 ? 16 : 25;
+  const short = v.ranks.length <= 7;
+  const placePadding =
+    v.places.length > 6 ? 8 : v.places.length === 6 ? 18 : v.places.length === 5 ? 23 : 33;
   const pageOne = !!(v.byline || v.title || v.lead || v.term || v.contact);
   const pageTwo = !!(v.jobs.length || v.ranks.length || v.recent.length);
   const footer = (
@@ -63,13 +87,21 @@ export function BriefPDF(doc: PublicDocument) {
       {pageOne && (
         <Page size="LETTER" style={s.page}>
           <View style={s.row}>
-            {b.logo && (
-              <Image
-                src={b.logo}
-                style={{ width: 69, height: 26, objectFit: "contain", marginRight: 8 }}
-              />
-            )}
-            <Text style={[s.bold, { maxWidth: 185, fontSize: 12 }]}>{b.name}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {b.logo && (
+                <Image
+                  src={b.logo}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    objectFit: "contain",
+                    objectPosition: "left center",
+                    marginRight: 7,
+                  }}
+                />
+              )}
+              <Text style={[s.bold, { maxWidth: 174, fontSize: 12 }]}>{b.name}</Text>
+            </View>
             <Text style={[s.tiny, { maxWidth: 318, textAlign: "right" }]}>{v.byline}</Text>
           </View>
           {v.title && (
@@ -79,7 +111,7 @@ export function BriefPDF(doc: PublicDocument) {
                 {
                   fontSize: v.title.length > 104 ? 24 : 28,
                   lineHeight: 1.09,
-                  letterSpacing: -0.8,
+                  letterSpacing: -0.45,
                   marginTop: 26,
                 },
               ]}
@@ -105,6 +137,7 @@ export function BriefPDF(doc: PublicDocument) {
                         s.row,
                         {
                           justifyContent: "flex-start",
+                          alignItems: "flex-start",
                           borderTop: i ? "0.5pt solid " + line : "0",
                           paddingVertical: compact ? (v.places.length <= 5 ? 16 : 10) : placePadding,
                           paddingHorizontal: 15,
@@ -115,7 +148,7 @@ export function BriefPDF(doc: PublicDocument) {
                       <Text
                         style={[
                           s.bold,
-                          { width: 37, fontSize: 16, color: type === "you" ? orange : muted },
+                          { width: 37, fontSize: 12, color: type === "you" ? orange : muted },
                         ]}
                       >
                         {compact ? "" : no}
@@ -301,7 +334,12 @@ export function BriefPDF(doc: PublicDocument) {
                     </View>
                     <View style={{ backgroundColor: line, marginTop: 2 }}>
                       <View
-                        style={{ backgroundColor: i ? muted : orange, height: 5, width: x.width + "%" }}
+                        style={{
+                          backgroundColor:
+                            x.tone === "peer" ? muted : x.tone === "behind" ? orange : green,
+                          height: 5,
+                          width: x.width + "%",
+                        }}
                       />
                     </View>
                   </View>

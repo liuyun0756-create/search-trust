@@ -1,6 +1,7 @@
 import catalog from "@/lib/target-keywords/edition1.json";
-import type { CapabilityReport, GbpMetric } from "../generated/types";
-import { validCopy, type Source } from "./model";
+import type { CapabilityReport, GbpComparisonRow, GbpMetric } from "../generated/types";
+import { confirmedService, topic } from "./brief-services";
+import { copyLimits, validCopy, type Source } from "./model";
 
 // Only report-bound, saved Maps rows may supply listing details. Do not enrich
 // a missing rating/name with a profile metric or an entry from another query.
@@ -33,7 +34,8 @@ function group(q: string) {
   return "Other services";
 }
 function service(q: string, city: string) {
-  const word = q.toLowerCase().replace(city.toLowerCase(), "").trim();
+  if (/\bnear me\b/i.test(q)) return false;
+  const word = topic(q, city);
   if (catalog.plumbing_hvac.lines.some((x) => x.services.some((t) => t.toLowerCase() === word)))
     return true;
   return (
@@ -62,7 +64,8 @@ function places(runs: unknown, query: string, snapshot: string) {
       x.position > 1000
     )
       continue;
-    const cid = typeof x.provider_cid === "string" && /^\d+$/.test(x.provider_cid) ? x.provider_cid : "";
+    const cid =
+      typeof x.provider_cid === "string" && /^\d+$/.test(x.provider_cid) ? x.provider_cid : "";
     rows.push({
       rank: x.position,
       cid,
@@ -131,26 +134,70 @@ export function mapCopy(
   return { title, lines };
 }
 
+// Prefer whole, shorter alternatives to clipping a name, a number or a URL.
+function fit(max: number, ...options: (string | undefined)[]) {
+  return options.find((t) => validCopy(t, max) && !!t.trim()) ?? "";
+}
+
+export function reviewReason(accounts: GbpComparisonRow[]) {
+  for (const field of ["reviews_90d", "review_count"]) {
+    const own = accounts[0]?.metrics[field];
+    const value = metric(own);
+    if (value === null || own.lower_bound || !own.sampled_at) continue;
+    const peers = accounts
+      .slice(1)
+      .flatMap((a) => {
+        const m = a.metrics[field],
+          x = metric(m);
+        if (
+          x === null ||
+          x <= value ||
+          !m.sampled_at ||
+          !(Math.abs(Date.parse(m.sampled_at) - Date.parse(own.sampled_at!)) <= 86400000)
+        )
+          return [];
+        return [{ name: safe(a.name), x, bound: m.lower_bound }];
+      })
+      .sort((a, b) => b.x - a.x);
+    if (!peers.length) continue;
+    const peer = peers[0];
+    const start =
+      "You had " +
+      count(value) +
+      (field === "reviews_90d" ? " new reviews in 90 days; " : " total Google reviews; ");
+    const end = " had " + (peer.bound ? "at least " : "") + count(peer.x) + ".";
+    return fit(
+      copyLimits.issue![1],
+      peer.name ? start + peer.name + end : "",
+      start + "one competitor" + end,
+    );
+  }
+  return "";
+}
+
 function job(
   report: CapabilityReport,
   s: Source,
   query: string | undefined,
   rank: number,
   depth: number,
+  existing: boolean,
+  review: string,
 ) {
   const family = s.id.slice(6);
   const term = query ? "“" + query + "”" : "the service";
   let [what, why] = s.text;
   let deliverable = "A written checklist of the changes and a record of the checks performed.";
   if (family === "review_market") {
+    why = review;
     what = "Ask for reviews after each job";
     deliverable = "A direct review link, a ready-to-send message and a one-page guide for your crew.";
   } else if (family === "organic_gap" || family === "service_gap") {
-    what =
-      (family === "service_gap" ? "Verify service coverage for " : "Improve the landing page for ") +
-      term;
-    deliverable = "A page brief with the service, area covered and a clear way to book.";
-    if (why.length > 175) why = why.split(". That page")[0] + ".";
+    what = (existing ? "Improve the landing page for " : "Create a service page for ") + term;
+    deliverable = existing
+      ? "Your service page rewritten around what customers ask for, with areas served and a clear way to book."
+      : "A new service page built around what customers ask for, with areas served and a clear way to book.";
+    if (family === "organic_gap") why = why.split(". That page")[0].replace(/\.?$/, ".");
   } else if (family === "local_edge" || family.startsWith("maps_gap")) {
     if (/dedicated page|service page|landing page/i.test(s.text[3])) {
       what = "Build or improve the page for " + term;
@@ -174,6 +221,27 @@ function job(
     what = "Reconcile your contact details";
     deliverable = "A side-by-side listing of contact details and corrections for each source.";
   }
+  const [nameLimit, whyLimit, deliverLimit] = copyLimits.issue!;
+  const page = family === "organic_gap" || family === "service_gap";
+  what = fit(
+    nameLimit,
+    what,
+    page
+      ? existing
+        ? "Improve your service page"
+        : "Create a service page"
+      : family === "local_edge" || family.startsWith("maps_gap")
+        ? "Improve your Google profile"
+        : "Update the affected pages",
+  );
+  const fallback = rank
+    ? "You ranked #" + rank + " on Google Maps."
+    : depth
+      ? "You did not appear in the first " + depth + " Maps results."
+      : family === "restore_site"
+        ? "A checked page had an access or indexing issue."
+        : "The saved results show a discrepancy worth checking.";
+  why = fit(whyLimit, why, fallback);
   if (!/\d/.test(why)) {
     const related = report.actions.find((a) => a.id.startsWith("ac_" + family + "_"))?.finding_ids
       .length;
@@ -182,77 +250,132 @@ function job(
     else if (related)
       why += " Based on " + related + " saved " + (related === 1 ? "finding." : "findings.");
   }
-  return { ...s, text: [what, why, deliverable, "", ""] };
+  return {
+    ...s,
+    text: [
+      what,
+      fit(whyLimit, why, fallback),
+      fit(deliverLimit, deliverable, "An itemized record of the completed changes."),
+      "",
+      "",
+    ],
+  };
 }
-export function briefSources(report: CapabilityReport, base: Source[], runs: unknown): Source[] {
+export function briefSources(
+  report: CapabilityReport,
+  base: Source[],
+  runs: unknown,
+  servicePages: ReadonlySet<string> = new Set(),
+): Source[] {
   const kw = report.keyword_visibility,
     n = report.customer_narrative;
   const market = report.input_manifest.target_market;
   const city = market?.city ?? "",
     snapshot = kw?.sample.snapshot_id ?? "";
   const accounts = report.gbp_comparison?.rows ?? [];
-  const owner = safe(accounts[0]?.name) || base[0].text[0].split(" · ")[0];
+  const owner = fit(240, safe(accounts[0]?.name), base[0].text[0].split(" · ")[0], "Your business");
+  const primary = topic(report.input_manifest.business.primary_service, city);
   const stamp = date(kw?.sample.observed_at ?? report.generated_at);
   const labels = base.find((s) => s.kind === "search")?.text ?? [];
-  const queries = (kw?.rows ?? []).map((row) => {
-    const q = row.query;
-    const start = labels.findIndex((t, i) => i >= 6 && (i - 6) % 4 === 0 && t === q);
-    const cell = (i: number) => {
-      const label = start === -1 ? "—" : labels[start + i].split(" · ")[0];
-      return /^(#|Not in top )[1-9]\d*$|^Not assessed$/.test(label) ? label : "—";
-    };
-    const rank = Number(cell(2).match(/^#(\d+)$/)?.[1] ?? 0);
-    const depth = Number(cell(2).match(/^Not in top (\d+)$/)?.[1] ?? 0);
-    const saved = places(runs, q, snapshot);
-    const refs = new Set(
-      (n?.industry?.local_leads ?? [])
-        .filter(
-          (l) =>
-            l.channel === "maps" &&
-            l.query === q &&
-            l.customer === rank &&
-            accounts[l.peer_index] &&
-            saved.some((x) => x.ref === l.evidence_ref && x.rank === l.position && x.cid && x.name),
-        )
-        .map((l) => l.evidence_ref),
-    );
-    const peer = saved.find((p) => refs.has(p.ref) && p.rank < rank);
-    return {
-      q,
-      line: group(q.toLowerCase().replace(city.toLowerCase(), "")),
-      service: service(q, city),
-      rank,
-      depth,
-      local: cell(1),
-      maps: cell(2),
-      web: cell(3),
-      peer,
-      refs,
-      saved,
-      gap: rank ? rank - (peer?.rank ?? 1) : depth,
-    };
-  });
+  const queries = (kw?.rows ?? [])
+    .filter((row) => validCopy(row.query) && !!row.query.trim())
+    .map((row) => {
+      const q = row.query;
+      const start = labels.findIndex((t, i) => i >= 6 && (i - 6) % 4 === 0 && t === q);
+      const cell = (i: number) => {
+        const label = start === -1 ? "—" : labels[start + i].split(" · ")[0];
+        return /^(#|Not in top )[1-9]\d*$|^Not assessed$/.test(label) ? label : "—";
+      };
+      const rank = Number(cell(2).match(/^#(\d+)$/)?.[1] ?? 0);
+      const depth = Number(cell(2).match(/^Not in top (\d+)$/)?.[1] ?? 0);
+      const saved = places(runs, q, snapshot);
+      const refs = new Set(
+        (n?.industry?.local_leads ?? [])
+          .filter(
+            (l) =>
+              l.channel === "maps" &&
+              l.query === q &&
+              l.customer === rank &&
+              accounts[l.peer_index] &&
+              saved.some((x) => x.ref === l.evidence_ref && x.rank === l.position && x.cid && x.name),
+          )
+          .map((l) => l.evidence_ref),
+      );
+      const matched = saved.find((p) => refs.has(p.ref) && p.rank < rank);
+      const winners = saved.filter((p) => p.rank === 1);
+      const first = winners.length === 1 ? winners[0] : undefined;
+      const customer = kw?.sample.selected_branch_ref;
+      const peer =
+        matched ??
+        (rank > 1 &&
+        first?.name &&
+        first.cid &&
+        customer &&
+        first.cid !== customer &&
+        !saved.some((p) => p.rank > 1 && p.cid === first.cid)
+          ? first
+          : undefined);
+      const word = topic(q, city);
+      const confirmed = confirmedService(report, q, servicePages);
+      const trade =
+        !!city &&
+        q.toLowerCase().endsWith(" " + city.toLowerCase()) &&
+        (word === primary ||
+          catalog.plumbing_hvac.lines.some((l) => l.head.toLowerCase() === word) ||
+          /^(electrician|electrical contractor)$/.test(word));
+      return {
+        q,
+        line: group(q.toLowerCase().replace(city.toLowerCase(), "")),
+        service: service(q, city),
+        confirmed,
+        trade,
+        matched,
+        rank,
+        depth,
+        local: cell(1),
+        maps: cell(2),
+        web: cell(3),
+        peer,
+        refs,
+        saved,
+        gap: rank ? rank - (peer?.rank ?? 1) : depth,
+      };
+    });
   const terms = queries.filter((x) => x.service);
-  const candidates = terms.filter((x) => x.rank > 3 || x.depth >= 10);
-  const mentions = (s: Source) =>
-    queries.find((x) => s.text.slice(0, 2).some((t) => t.includes("“" + x.q + "”")));
+  const usable = (x: (typeof queries)[number]) =>
+    !/\bnear me\b/i.test(x.q) && (x.rank > 3 || x.depth >= 10);
+  const review = reviewReason(accounts);
   const issues = base
     .filter((s) => s.kind === "issue")
-    .map((s) => ({ s, term: mentions(s) }))
-    .sort(
-      (a, b) =>
-        Number(!!b.term && candidates.includes(b.term)) -
-        Number(!!a.term && candidates.includes(a.term)),
-    )
-    .slice(0, 3);
-  const first = issues[0]?.term;
+    .map((s) => ({
+      s,
+      term: queries.find((x) => s.text.slice(0, 2).some((t) => t.includes("“" + x.q + "”"))),
+    }))
+    .filter(({ s, term }) => {
+      if (s.id === "issue:review_market") return !!review;
+      if (s.id === "issue:service_gap") return !!term?.confirmed;
+      return !term?.service || term.confirmed;
+    });
+  const actionable = issues.flatMap(({ term }) => (term && usable(term) ? [term] : []));
+  const candidates = terms.filter((x) => x.confirmed && usable(x));
   const target =
-    first && candidates.includes(first) ? first : candidates.sort((a, b) => b.gap - a.gap)[0];
+    actionable.find((x) => x.service && x.confirmed) ??
+    actionable.find((x) => x.trade) ??
+    candidates.sort((a, b) => b.gap - a.gap)[0];
   const allTop = terms.length > 0 && terms.every((x) => x.rank > 0 && x.rank <= 3);
-  const defend = allTop ? [...terms].sort((a, b) => b.rank - a.rank)[0] : undefined;
+  const defend =
+    allTop && !target ? terms.filter((x) => x.confirmed).sort((a, b) => b.rank - a.rank)[0] : undefined;
   const hero = target ?? defend;
+  if (hero) issues.sort((a, b) => Number(b.term === hero) - Number(a.term === hero));
   const { title, lines } = hero
-    ? mapCopy(hero.q, hero.rank, hero.depth, hero.saved, kw?.sample.selected_branch_ref ?? "", hero.refs)
+    ? mapCopy(
+        hero.q,
+        hero.rank,
+        hero.depth,
+        hero.saved,
+        kw?.sample.selected_branch_ref ?? "",
+        hero.refs,
+      )
     : { title: "", lines: [] };
   const groups = Array.from(new Set(queries.map((x) => x.line)), (line) => {
     const rows = queries.filter((x) => x.line === line);
@@ -268,10 +391,16 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
     (g) =>
       g.line !== "Other services" &&
       g.rows.length >= 3 &&
-      g.rows.every((x) => x.rank > 1 && x.peer?.rank === 1),
+      g.rows.every((x) => x.rank > 1 && x.matched?.rank === 1),
   );
   const totals = accounts.map((a) => metric(a.metrics.review_count));
-  const ahead = totals.findIndex((t) => t !== null && totals[0] != null && t > totals[0]);
+  const ahead = totals.findIndex(
+    (t) =>
+      t !== null &&
+      totals[0] != null &&
+      !accounts[0]?.metrics.review_count?.lower_bound &&
+      t > totals[0],
+  );
   const lead = strong?.wins
     ? "You made the Google Maps top three for " +
       strong.wins +
@@ -280,8 +409,10 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
       " " +
       strong.line.toLowerCase() +
       " searches."
-    : base.find((x) => x.kind === "strength")?.text[0];
-  const gap = target?.peer ? target : candidates.find((x) => x.peer);
+    : base.find(
+        (x) => x.kind === "strength" && !queries.some((y) => y !== hero && x.text[0].includes(y.q)),
+      )?.text[0];
+  const gap = target;
   const pattern = sweep
     ? "In each of the " +
       sweep.rows.length +
@@ -290,7 +421,7 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
       " searches, a competitor ranked first on Google Maps."
     : ahead > 0
       ? accounts[ahead].name +
-        " had " +
+        (accounts[ahead].metrics.review_count.lower_bound ? " had at least " : " had ") +
         count(Number(totals[ahead])) +
         " reviews to your " +
         count(Number(totals[0])) +
@@ -313,30 +444,58 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
   function add(kind: Source["kind"], text: string[], locked = true) {
     out.push({ id: kind, kind, text, locked });
   }
-  add("masthead", [owner, [city, market?.region].filter(Boolean).join(", "), stamp]);
+  add("masthead", [owner, fit(240, [city, market?.region].filter(Boolean).join(", "), city), stamp]);
+  const winTitle = "You’re in the Google Maps top three for every service search.";
+  const mainTitle = defend
+    ? winTitle + " " + (defend.rank === 1 ? "Defend" : "Aim for") + " #1 for “" + defend.q + "”."
+    : title;
+  const compactTitle = defend
+    ? winTitle
+    : target?.rank
+      ? "You were #" + target.rank + " on Google Maps."
+      : target
+        ? "Your business wasn’t in the first " + target.depth + " Google Maps results."
+        : "";
   add(
     "title",
     [
-      defend
-        ? "You’re in the Google Maps top three for every service search. " +
-          (defend.rank === 1 ? "Defend" : "Aim for") +
-          " #1 for “" +
-          defend.q +
-          "”."
-        : title || base[0].text[0],
+      fit(
+        copyLimits.title![0],
+        mainTitle,
+        compactTitle,
+        /\bnear me\b/i.test(base[0].text[0]) ? undefined : base[0].text[0],
+        "Your local search results",
+      ),
     ],
     false,
   );
-  const subtitle =
-    [lead, pattern].filter(Boolean).join(" ") || base.find((b) => b.kind === "lead")?.text[0];
+  const subtitle = fit(
+    copyLimits.lead![0],
+    [lead, pattern].filter(Boolean).join(" "),
+    lead,
+    pattern,
+    hero ? undefined : base.find((b) => b.kind === "lead")?.text[0],
+  );
   if (subtitle) add("lead", [subtitle], false);
-  if (hero && lines.length) add("maps", [hero.q, stamp, ...lines]);
+  if (hero && lines.length && lines.length <= 75) add("maps", [hero.q, stamp, ...lines]);
   add(
     "contact",
     ["Give us 15 minutes", "We’ll walk you through the work we recommend and what each job involves."],
     false,
   );
-  for (const { s, term } of issues) out.push(job(report, s, term?.q, term?.rank ?? 0, term?.depth ?? 0));
+  for (const { s, term } of issues.slice(0, 3)) {
+    out.push(
+      job(
+        report,
+        s,
+        term?.q,
+        term?.rank ?? 0,
+        term?.depth ?? 0,
+        !!term && servicePages.has(term.q),
+        review,
+      ),
+    );
+  }
   if (queries.length)
     add(
       "ranks",
@@ -357,7 +516,9 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
   const recent = accounts.flatMap((a, i) => {
     const m = a.metrics.reviews_90d,
       v = metric(m);
-    return v === null ? [] : [i === 0 ? "You" : a.name, String(v), m.lower_bound ? "at least" : "exact"];
+    return v === null || (i && !fit(1200, a.name))
+      ? []
+      : [i === 0 ? "You" : a.name, String(v), m.lower_bound ? "at least" : "exact"];
   });
   if (recent.length) {
     const summary = totals
@@ -372,7 +533,7 @@ export function briefSources(report: CapabilityReport, base: Source[], runs: unk
             ],
       )
       .join("; ");
-    add("reviews", [summary ? "Total Google reviews: " + summary + "." : "", ...recent]);
+    add("reviews", [summary ? fit(1200, "Total Google reviews: " + summary + ".") : "", ...recent]);
   }
   return out;
 }

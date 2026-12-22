@@ -50,6 +50,25 @@ export async function verifyPresentation(
       p_canonical:canonicalJsonText(document), p_edits:{items},p_content:{...draft,status:"approved"}});
     expect((await db.query("select document from delivery_presentations where revision_id=$1",[revision])).rows).toEqual([{document}]);
     await db.exec("rollback to savepoint independent_delivery");
+    // An untouched v2 draft must also be approvable at the copy limits.
+    const stress=structuredClone(report);
+    const query="water heater "+"emergency ".repeat(28)+"repair Omaha";
+    const name="Énergie "+"Heating ".repeat(28)+"90210";
+    stress.keyword_visibility!.rows[0].query=query;
+    stress.gbp_comparison!.rows[0].name=name;
+    const long=briefSources(stress,[
+      {id:"title",kind:"title",text:[name]},
+      {id:"search",kind:"search",text:["","","","","","",query,"—","#12","Not in top 10"]},
+      {id:"issue:organic_gap",kind:"issue",text:["For “"+query+"”","https://example.test/"+"a".repeat(1300),"",""]}
+    ],[],new Set([query]));
+    const edits=long.map(original);
+    const longDoc=publish(long,{edits,brand:briefBrand({...blank,booking:"https://example.test/"+"b".repeat(328)},true)});
+    const request={...params,p_canonical:canonicalJsonText(longDoc),p_edits:{items:edits}};
+    await rpc(db,"save_client_presentation",request);
+    const approvedId=await rpc(db,"save_client_presentation",{...request,p_request_id:crypto.randomUUID(),
+      p_content:{...draft,status:"approved",expected_revision:1}});
+    expect((await db.query("select document from delivery_presentations where revision_id=$1",[approvedId])).rows).toEqual([{document:longDoc}]);
+    await db.exec("rollback to savepoint independent_delivery");
   }
   const id = await save(params);
   expect(await save(params)).toBe(id);

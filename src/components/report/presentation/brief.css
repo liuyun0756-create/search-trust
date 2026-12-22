@@ -36,6 +36,8 @@
   object-fit: contain;
 }
 .brief2 header {
+  justify-content: flex-start;
+  gap: 8px;
   border-bottom: 1px solid var(--line);
 }
 .brief2 header small {
@@ -92,7 +94,7 @@
 .brief2 .places > div {
   display: grid;
   grid-template-columns: 34px 1fr;
-  align-items: center;
+  align-items: baseline;
   padding: 11px 16px;
   font-weight: bold;
 }
@@ -219,7 +221,10 @@
   height: 8px;
   background: #536b60;
 }
-.brief2 .reviews > div + div > div:first-child .bar span {
+.brief2 .bar.positive span {
+  background: var(--green);
+}
+.brief2 .bar.behind span {
   background: var(--hot);
 }
 @container (max-width:740px) {

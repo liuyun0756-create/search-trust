@@ -156,7 +156,9 @@ export function industryIssues(report:CapabilityReport,entries:Card[],site?:Serv
   gap[1].slice(0,2).join(' and ')+' listed this category. It was not seen on your sampled profile.',
   'A specific category can help customers recognize a service they need.',
   'Only add this category if it accurately describes your business.');
- const cards = ranked.sort((a,b)=>b.impact-a.impact).slice(0,3).map(v=>v.card);
+ // The v2 draft filters out unverified services and non-gaps before applying
+ // the three-job limit. Keep the original projection for other callers.
+ const cards = ranked.sort((a,b)=>b.impact-a.impact).slice(0,site?.servicePages ? ranked.length : 3).map(v=>v.card);
  const organic = cards.find(c=>c.family==="organic_gap");
  const maps = cards.find(c=>c.family===(edge ? "maps_gap_0" : "local_edge"));
  if (organic && maps && first && sharedHvacQuery) {

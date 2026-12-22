@@ -24,7 +24,8 @@ export function briefView({ brand, blocks }: PublicDocument) {
     }));
   const ranks = rows(get("ranks"), 7);
   const scale = Math.max(10, ...ranks.map((r) => Number(r[3].replace("#", "")) || 0));
-  const peak = Math.max(1, ...rows(counts, 3).map((r) => Number(r[1])));
+  const reviews = rows(counts, 3);
+  const peak = Math.max(1, ...reviews.map((r) => Number(r[1])));
   const links = [
     ...(brand.booking && safeBooking(brand.booking)
       ? [{ label: "Pick a time", text: brand.booking, url: brand.booking }]
@@ -66,8 +67,7 @@ export function briefView({ brand, blocks }: PublicDocument) {
       "Three jobs we would start with",
     ][jobs.length],
     rankTitle: "Where you show up in " + (ranks.length === 10 ? "ten" : ranks.length) + " searches",
-    legend:
-      "Google Maps, left is higher. Filled = you. Outline = highest matched competitor ahead of you.",
+    legend: "Google Maps, left is higher. Filled = you. Outline = a business ahead of you.",
     key: "Not in top N = not found in the N results checked. — = no usable data. Not assessed = not checked. Local is the map pack in search. Website is the first page of organic results.",
     ranks: ranks.map(([line, query, local, maps, web, peer, position], i) => {
       const rank = maps.startsWith("#") ? Number(maps.slice(1)) : 0;
@@ -86,7 +86,13 @@ export function briefView({ brand, blocks }: PublicDocument) {
       };
     }),
     summary,
-    recent: rows(counts, 3).map(([name, v, kind]) => ({
+    recent: reviews.map(([name, v, kind], i) => ({
+      tone:
+        i || name !== "You"
+          ? "peer"
+          : kind === "exact" && reviews.some((r) => Number(r[1]) > Number(v))
+            ? "behind"
+            : "positive",
       name,
       label: (kind === "at least" ? "at least " : "") + Number(v).toLocaleString("en-US"),
       width: (100 * Number(v)) / peak,

@@ -17,3 +17,9 @@ The existing edit protocol is ordered and uses string arrays. The server re-deri
 2. Deploy the frontend with the flag off. Verify a v1 approval and pinned link. No RD, Worker, report schema or ruleset changes.
 3. Enable CLIENT_PRESENTATION_V2_ENABLED=true in the frontend server environment and redeploy. Check a fresh draft, an approved share and Letter export before broader use.
 4. To stop new v2 drafts, remove the variable or set false and redeploy. Retain both readers and the additive migration for existing v2 drafts/links. Only if no v2 documents or extended defaults exist, roll back the app then apply the matching SQL in supabase/rollbacks in reverse migration order. Never rewrite or delete existing documents, links or digests.
+
+## Draft source rules
+- Read the report-bound site snapshot for the owner only. Project checked page metadata and the URL/text of selected pages in batches of 25, never HTML. An explicit primary service or matching checked service page can support an offer. A category, an untyped navigation link or a page tagged only as a blog post cannot establish another trade. Keep unverified coverage in Evidence, not in the proposal.
+- Prefer confirmed service jobs, then trade + city jobs, then the largest supported Maps gap. Exclude near-me headlines, position the matching job first, and use this term for single-query comparisons. Use complete shorter statements rather than clipping names, amounts, or URLs.
+- Compare exact customer counts with exact or minimum peer counts sampled within 24 hours. Prefer 90 days, then lifetime. A customer lower bound does not prove a deficit. Matched peers take precedence on the chart; an unambiguous same-query Maps #1 with a different CID is a display fallback only.
+- v2 uses the embedded Lato Latin fonts with ReportSans fallback. Hyphenation is disabled on v2 text nodes, not globally. v1 keeps its own fonts and layout.
