@@ -1,3 +1,4 @@
+import {BriefPDF} from "./BriefPDF";
 import React from "react";
 import {
   Document,
@@ -130,7 +131,12 @@ function Section({ block: { text: t, columns: w, kind } }: { block: Block }) {
     </View>
   );
 }
-export function PresentationPDF({ brand, blocks }: PublicDocument) {
+export function PresentationPDF(doc: PublicDocument) {
+  const {brand,blocks}=doc;
+  if(doc.format==="client_presentation_v2"){
+    assertCapabilityPdfText([...blocks.flatMap(b=>b.text),brand.name,brand.contact,brand.signature,brand.person,brand.phone,brand.email,brand.booking].join("\n"));
+    return BriefPDF(doc);
+  }
   const title =
     blocks.find((b) => b.kind === "title")?.text[0] || "Local SEO report";
   assertCapabilityPdfText(

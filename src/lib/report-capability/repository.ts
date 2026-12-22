@@ -40,6 +40,19 @@ export class CapabilityRepository {
     return serviceEvidence(data.pages);
   }
 
+  async mapsEvidence(report: CapabilityReport) {
+    const manifest=report.input_manifest, sample=report.keyword_visibility?.sample;
+    const ref=manifest.snapshots.find(s=>s.source_kind==="serp" && s.snapshot_id===sample?.snapshot_id);
+    if (!ref || ref.case_id!==manifest.case_id || ref.payload_checksum!==sample?.payload_checksum) return [];
+    const {data,error}=await this.db.from("data_snapshots")
+      .select("runs:normalized_payload->query_runs")
+      .eq("id",ref.snapshot_id).eq("case_id",manifest.case_id)
+      .eq("source_type","serp").eq("payload_checksum",ref.payload_checksum)
+      .maybeSingle<{runs:unknown}>();
+    checkError(error);
+    return data?.runs ?? [];
+  }
+
   async listCompletedReports(userId: string) {
     const { data, error } = await this.db.rpc("list_v22_completed_capability_reports", { p_user_id: userId });
     checkError(error);

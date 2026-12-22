@@ -71,9 +71,20 @@ export function warnings(sources: Source[], edit: Edit): string[] {
   );
   const [, ...search] = table(sources.find((s) => s.kind === "search"));
   const businesses = headers.slice(1);
+  if(sources[0]?.kind==="masthead"){
+    businesses.push(sources[0].text[0]);
+    const rows=sources.find(x=>x.kind==="ranks")?.text??[];
+    for(let i=0;i<rows.length;i+=7){
+      search.push(rows.slice(i+1,i+5));
+      if(rows[i+5])businesses.push(rows[i+5]);
+    }
+    const places=sources.find(x=>x.kind==="maps")?.text??[];
+    for(let i=4;i<places.length;i+=5)if(places[i])businesses.push(places[i]);
+  }
   edit.text.forEach((line, i) => {
     const original = src?.text[i] ?? "";
     if (line === original) return;
+    if(sources[0]?.kind==="masthead" && src?.kind==="issue" && i>=3)return;
     const value = norm(line),
       before = norm(original);
     const warn = (message: string) =>
@@ -88,7 +99,7 @@ export function warnings(sources: Source[], edit: Edit): string[] {
     );
     const known = businesses.map(names);
     if (
-      src?.kind === "title" &&
+      src?.kind === "title" && sources[0]?.kind!=="masthead" &&
       businesses.length &&
       !names(line).includes(known[0])
     )

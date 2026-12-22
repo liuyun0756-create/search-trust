@@ -34,7 +34,7 @@ import {isReviewDeliveryEnabled} from "@/lib/review-reports/config";
 import {ReviewDeliveryRepository} from "@/lib/review-reports/repository";
 
 import { InlineEditor } from "@/components/report/presentation/InlineEditor";
-import { original } from "@/lib/report-capability/presentation/model";
+import { briefBrand, original } from "@/lib/report-capability/presentation/model";
 import { accountBrand } from "@/lib/report-capability/presentation/store";
 
 export async function generateMetadata({searchParams}:{searchParams:Promise<{view?:string}>}):Promise<Metadata>{
@@ -81,7 +81,7 @@ export default async function ReportV22Page({
       ? await new ImplementationRepository(client).approvedVersions(user.userId, caseId, reportId) : [];
     const implementationRevision = uuid(query.implementationRevision) ? query.implementationRevision : implementationVersions[0]?.id;
     if (capability.sources) {
-      const defaults=await accountBrand(client,user.userId), snapshot=capability.presentation;
+      const defaults=briefBrand(await accountBrand(client,user.userId),capability.sources[0]?.kind==="masthead"), snapshot=capability.presentation;
       return <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
         <InlineEditor evidenceHref={base+"?view=advisor"} key={reportId} sources={capability.sources} defaults={defaults}
           endpoint={`/api/v2${base}/presentation`} approved={capability.hasApproved} revision={capability.deliveryRevision}

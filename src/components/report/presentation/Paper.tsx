@@ -1,3 +1,4 @@
+import {Brief} from "./Brief";
 import { searchLegend } from "@/lib/report-capability/presentation/search-labels";
 import type { ReactNode } from "react";
 import type {
@@ -102,6 +103,7 @@ export function PublicPaper({
   document: PublicDocument;
   showSearchLegend?: boolean;
 }) {
+  if(document.format==="client_presentation_v2")return <Brief document={document}/>;
   return (
     <Paper brand={document.brand}>
       {document.blocks.map((b, i) => (
