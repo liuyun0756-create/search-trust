@@ -294,3 +294,12 @@
 .brandRow button {flex:none}
 .drawer .buttons button {flex:1;min-height:44px}
 .drawer a.manage {display:inline-block;border:0;text-decoration:underline;padding-left:0;margin-top:16px}
+
+/* Keep the verification status visible. Reserve space so hover never moves a
+   target, and expose the same actions to keyboards and touch screens. */
+@media (hover: hover) and (pointer: fine) {
+  .editing:not(:hover):not(:focus-within) .tools button {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
