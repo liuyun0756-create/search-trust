@@ -36,7 +36,7 @@ export function PreflightBranchConfirmation({caseId, automatic, branches, lookup
         const value:unknown=await response.json();
         if(controller.signal.aborted)return;
         if(response.status===409){
-          setAutoFailure("The saved evidence expired or conflicts with an existing choice. Check the location before starting.");
+          setAutoFailure("We couldn’t verify this Google location. Check the location again or continue without customer reviews.");
         } else if(response.ok && validPreflightBranchReceipt(value) && value.source==="automatic" &&
             value.case_id===caseId && value.public_gbp_url===url && Date.parse(value.expires_at)>Date.now()){
           onChange(value);
@@ -55,7 +55,7 @@ export function PreflightBranchConfirmation({caseId, automatic, branches, lookup
     if(remaining>2147483647) return;
     const timer=setTimeout(()=>{
       onChange(null);
-      setError("This branch confirmation expired. Run a new free check or continue without customer reviews.");
+      setError("The location check expired. Run the free check again to include customer reviews, or start without them.");
     },Math.max(0,remaining));
     return ()=>clearTimeout(timer);
   },[receipt,onChange]);
@@ -74,7 +74,7 @@ export function PreflightBranchConfirmation({caseId, automatic, branches, lookup
       });
       const payload: unknown = await response.json();
       if (response.status === 409) {
-        setError("Saved preflight evidence has expired or changed. Run a new preflight check to confirm again, or start without branch confirmation.");
+        setError("The location check expired or the details changed. Run the free check again to include customer reviews, or start without them.");
       } else if (!response.ok || !validPreflightBranchReceipt(payload) || Date.parse(payload.expires_at)<=Date.now() || payload.case_id !== caseId || payload.public_gbp_url !== selected.public_gbp_url) {
         setError("The branch could not be saved. Your choices are still here. Try again or continue without it.");
       } else {
@@ -90,7 +90,7 @@ export function PreflightBranchConfirmation({caseId, automatic, branches, lookup
     }
   }
 
-  if(automatic)return <section aria-label="Confirm GBP branch" className="my-4 rounded-xl border p-4">
+  if(automatic)return <section aria-label="Google Business Profile" className="my-4 rounded-xl border p-4">
     {!autoFailure ? <p role="status">Saving the matched Google profile… No credit used.</p> : <>
       <p role="alert">{autoFailure}</p>
       <div className="flex flex-wrap gap-4 text-sm underline">
@@ -101,18 +101,18 @@ export function PreflightBranchConfirmation({caseId, automatic, branches, lookup
     </>}
   </section>;
   const autoSaved=receipt?.source==="automatic" && !editing;
-  return <section aria-label="Confirm GBP branch" className="my-4 rounded-2xl border border-[#c8d4ca] bg-[#f4f8f0] p-5 text-[#22382c]">
+  return <section aria-label="Google Business Profile" className="my-4 rounded-2xl border border-[#c8d4ca] bg-[#f4f8f0] p-5 text-[#22382c]">
     {autoSaved ? <>
-      <h2 role="status" className="text-lg font-semibold">Google profile saved automatically · CID + website domain</h2>
+      <h2 role="status" className="text-lg font-semibold">Google profile saved automatically</h2>
       <p className="mt-2 text-sm">{saved?.name} {saved?.address && " · "+saved.address}</p>
-      <p className="text-sm">We’ll check the location again before collecting customer reviews. No visit or operating model was confirmed.</p>
-    </> : <><h2 className="text-lg font-semibold">{branches.length>1?"Choose the right location":"Confirm GBP branch"} <span className="text-sm font-normal">(optional)</span></h2>
-    <p className="mt-2 text-sm">Use saved preflight evidence to confirm the profile for this report. This step uses no credit.</p></>}
+      <p className="text-sm">The Google listing matches this website. We’ll include customer reviews if the location still matches when analysis starts.</p>
+    </> : receipt && !editing ? <h2 className="text-lg font-semibold">{saved?.name ?? "Google profile saved"}</h2>
+    : <><h2 className="text-lg font-semibold">{branches.length>1?"Choose the right location":"Google Business Profile"}</h2>
+    {!error && <p className="mt-2 text-sm">Choose a location to include its Google reviews. You can skip this step.</p>}</>}
     {lookupReason === "site_map_link_address_only" && <p className="mt-2 text-sm">
       The website’s Maps link pointed to a street address. We searched by business name and website domain for the profile shown here.
     </p>}
     {receipt && !editing && !autoSaved && <p role="status" className="mt-2 text-sm">Branch saved. It will apply only if the report evidence still matches.</p>}
-    {receipt && !editing && <p className="text-sm">Revision {receipt.revision} · {saved?.name ?? "Saved profile"} · Valid until {new Date(receipt.expires_at).toLocaleString()}</p>}
     {editing && selected && !values.mode && <p className="mt-2 text-sm">
       Choose an operating model and confirm that customers can visit before the report can check the address.
     </p>}

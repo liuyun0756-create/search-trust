@@ -33,7 +33,7 @@ export async function openProspectStart(page: Page): Promise<void> {
   await page.getByRole("button", { name: /Check this prospect/ }).click();
   await expect(page.getByRole("heading", { name: "Review the business, services and market." })).toBeVisible();
   await page.getByRole("button", { name: /Continue with this scope/ }).click();
-  await expect(page.getByRole("heading", { name: "Start the complete prospect analysis." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review and start analysis" })).toBeVisible();
 }
 
 export async function completeProspectAcquisition(page: Page, selectedCompetitors = 1): Promise<void> {

@@ -2,10 +2,12 @@ import { Check } from "lucide-react";
 
 import type { WorkspaceStage } from "@/lib/preflight-v22";
 
+export const ANALYSIS_STEP = "Review and start analysis";
+
 const steps = [
   { label: "Scope", detail: "Choose the work and website" },
   { label: "Business", detail: "Confirm the public identity" },
-  { label: "Competitors", detail: "Confirm at least 1 real rival" },
+  { label: ANALYSIS_STEP, mobileLabel: "Analysis", detail: "Uses 1 credit" },
   { label: "Evidence & report", mobileLabel: "Report", detail: "Review boundaries and build" },
 ];
 
