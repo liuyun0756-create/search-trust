@@ -4,6 +4,7 @@ import {render,screen,fireEvent,waitFor} from "@testing-library/react";
 import {InlineEditor} from "./InlineEditor";
 import {blank,original,publish} from "@/lib/report-capability/presentation/model";
 import {presentationSources} from "@/lib/report-capability/presentation/sources";
+import {searchLabels} from "@/lib/report-capability/presentation/search-labels";
 import {initialCapabilityRevision} from "@/lib/report-capability/revision";
 import {validateCapabilityReport} from "@/lib/report-capability/validate";
 import {loadCapabilityOwnerDocument} from "@/lib/report-capability/owner-document";
@@ -21,7 +22,7 @@ afterEach(()=>vi.unstubAllGlobals());
 it("opens the client projection by default without loading the private recipe; explicit Evidence retains corrections",async()=>{
  const repo={loadCompletedReport:vi.fn(async()=>report),loadRevision:vi.fn(async()=>null),loadSavedIdentity:vi.fn()};
  const args=[repo,report.input_manifest.user_id,report.input_manifest.case_id,report.id] as const;
- expect((await loadCapabilityOwnerDocument(...args))?.sources).toEqual(sources);
+ expect((await loadCapabilityOwnerDocument(...args))?.sources).toEqual(searchLabels(sources));
  expect(repo.loadSavedIdentity).not.toHaveBeenCalled();
  expect((await loadCapabilityOwnerDocument(...args,false))?.sources).toBeUndefined();
  expect(repo.loadSavedIdentity).toHaveBeenCalledOnce();
@@ -83,4 +84,22 @@ it("does not deliver on an approval conflict",async()=>{
  expect(await screen.findByText(/Reload before sending/)).toBeVisible();
  expect(calls.map(c=>c.operation)).toEqual(["preview"]);
  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("uses the same status wording on the page and Send preview, without rewriting approved content", async()=>{
+ const defaults=searchLabels(sources);
+ const sheet={brand:blank,edits:defaults.map(original)};
+ const preview=publish(defaults,sheet);
+ expect(JSON.stringify(doc)).toContain("Not seen in the sample");
+ expect(JSON.stringify(preview)).not.toContain("Not seen in the sample");
+ expect(JSON.stringify(preview)).toContain("Not assessed");
+ expect(JSON.stringify(preview)).toContain("Not seen on the sampled first page");
+ expect(publish(defaults,initial)).toEqual(doc);
+ const {request}=mockDelivery();
+ request.mockResolvedValueOnce(Response.json({document:preview,digest:"verified",notes:[],technical:false}));
+ render(<InlineEditor {...props} initial={sheet} sources={defaults} approved={false}/>);
+ click("Send to client");
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Copy link"})).toBeEnabled());
+ expect(screen.queryByText("Not seen in the sample")).toBeNull();
+ expect(screen.getAllByText("Not assessed").length).toBeGreaterThan(1);
 });
