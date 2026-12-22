@@ -20,7 +20,27 @@ it("keeps a card per finding but prints a shared limitation only once", () => {
   expect(findings.getAllByText("Evidence for this finding")).toHaveLength(
     doc.findings.length,
   );
-  expect(screen.getAllByText("No cause or business effect is established by this observation.")).toHaveLength(1);
+  expect(
+    screen.getAllByText(
+      "No cause or business effect is established by this observation.",
+    ),
+  ).toHaveLength(1);
+  expect(
+    findings.getByText("plumber · Google Maps: you were #2"),
+  ).toBeVisible();
+  expect(
+    findings.getAllByText("Austin, TX · Aug 28, 2026").length,
+  ).toBeGreaterThan(0);
+  expect(
+    screen.getByRole("region", { name: "Findings" }).textContent,
+  ).not.toMatch(
+    /rank_source|provider_position|30\.2672|97\.7431|mobile|Fact · Confirmed|Coverage for this finding|Search Console|Analytics/,
+  );
+  expect(
+    screen
+      .getByRole("region", { name: "Findings" })
+      .querySelector('details a[href^="https://"]'),
+  ).not.toBeNull();
   expect(screen.getAllByText(notice)).toHaveLength(1);
 });
 it("uses one advisor label without losing the reason or relabelling actual absences", () => {

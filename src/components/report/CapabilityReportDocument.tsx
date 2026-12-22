@@ -1,3 +1,4 @@
+import {EvidenceFinding} from "./EvidenceFinding";
 import {assessmentText} from "./assessmentText";
 import {CustomerReportOverview} from "./CustomerReportOverview";
 import {ActionAdviceSection} from "./ActionAdviceSection";
@@ -34,8 +35,9 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
     ? [...document.limitations, ...document.findings.flatMap(f =>
         [...f.limitations, ...[f.judgment, f.impact_path].filter(shared)])]
     : document.limitations;
-  const limitDetails = readerLimitDetails(limits);
-  const Card = modernAdvisor ? "article" : "div";
+  const displayLimits = modernAdvisor ? limits.map(limit => limit.replaceAll("rank_source", "ranking method")) : limits;
+  const limitDetails = readerLimitDetails(displayLimits);
+
   return <article className="mx-auto max-w-4xl space-y-8 rounded-2xl border border-[#dce6d9] bg-white p-5 text-[#1d2a22] sm:p-10">
     <header><h1 className="break-words text-3xl font-semibold tracking-tight">{document.title}</h1>
       <p className="mt-4 whitespace-pre-wrap break-words leading-7">{document.summary}</p>
@@ -79,11 +81,13 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
       <h2 className="text-xl font-semibold">Business details check</h2>
       <ul className="space-y-2 text-sm">{document.contactChecks.map(check=><li key={check.field}>{check.field==="address" && check.status==="not_checked" && document.narrativeDetails?.industry?.mode_hint==="service_area" && check.not_checked_reason==="operating_model_unresolved" ? "Address not assessed. A public street address is not expected for service-area businesses." : assessmentText(contactCheckLabel(check), modernAdvisor)}{document.narrativeDetails?.industry && check.field==="phone" && check.status==="confirmed" && check.result==="mismatch" ? ". One may be a tracking number. Verify that both reach the business." : null}</li>)}</ul>
     </section> : null}
-    <section aria-label="Findings" className="space-y-5">{document.findings.map((finding) => { const labels=findingLabels(finding), copy=technicalDetails?finding:readerFinding(finding);
+    <section aria-label="Findings" className="space-y-5">{document.findings.map((finding) => {
+      if (modernAdvisor) return <EvidenceFinding key={finding.id} finding={finding} evidence={document.evidence}/>;
+      const labels=findingLabels(finding), copy=technicalDetails?finding:readerFinding(finding);
       const facts = <dl className="mt-4 space-y-2 text-sm">{uniqueEvidence(document.evidence.filter((e) => finding.evidence_ids.includes(e.id))).map((e) => <div key={e.id}>
         <dt className="break-all font-semibold">{!technicalDetails ? `${evidenceSourceLabel(e.source_kind)} · ` : ""}{evidenceFieldLabel(e.field_path)} · {e.object}</dt><dd className="break-words">{evidenceValue(e.value)}{e.unit ? ` ${e.unit}` : ""} · {technicalDetails ? e.observed_at : readerDate(e.observed_at)}</dd>
       </div>)}</dl>;
-      return <Card key={finding.id} className={modernAdvisor ? "rounded-xl border border-[#dce6d9] bg-white p-5 shadow-sm" : "rounded-xl bg-[#f3f7f2] p-5"}>
+      return <div key={finding.id} className="rounded-xl bg-[#f3f7f2] p-5">
       <h2 className="break-all font-semibold">{target(finding.target)}</h2>
       <p aria-label="Finding classification" className="mt-2 text-sm font-medium">{labels.kind} · {assessmentText(labels.status, modernAdvisor)}</p>
       <p className="mt-2 text-sm">Coverage for this finding</p>
@@ -92,18 +96,18 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
       {!shared(copy.judgment) && <p className="mt-2 break-words">{copy.judgment}</p>}
       {!shared(copy.impact_path) && <p className="mt-2 break-words text-sm">{copy.impact_path}</p>}
       <p className="mt-3 break-words text-sm">{technicalDetails ? finding.comparison_scope : readerScope(finding.comparison_scope)} · {technicalDetails ? finding.observed_at : readerDate(finding.observed_at)}</p>
-      {modernAdvisor ? <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold">Evidence for this finding</summary>{facts}</details> : facts}
+      {facts}
 
       {!technicalDetails ? <ul aria-label="Evidence scope" className="mt-2 space-y-1 text-sm">{evidenceScopes(document.evidence.filter(e => finding.evidence_ids.includes(e.id))).map(scope => <li key={scope}>{scope}</li>)}</ul> : null}
       {technicalDetails && !modernAdvisor ? <details className="mt-4 text-sm"><summary className="cursor-pointer font-medium">Inspect source references</summary>
         <dl className="mt-3 space-y-3">{document.evidence.filter(e => finding.evidence_ids.includes(e.id)).map(e => <div key={e.id}><dt className="break-all">{e.object}</dt><dd className="whitespace-pre-wrap break-all font-mono text-xs">{e.field_path}</dd></div>)}</dl>
       </details> : null}
       {!modernAdvisor && finding.limitations.length ? <ul aria-label="Finding limits" className="mt-3 list-inside list-disc space-y-1 text-sm">{readerLimits(finding.limitations).map((item, i) => <li key={i} className="break-words">{item}</li>)}</ul> : null}
-    </Card>; })}</section>
+    </div>; })}</section>
     {modernAdvisor && <details className="text-sm">
       <summary className="cursor-pointer font-medium">Inspect source references</summary>
-      <dl className="mt-3 space-y-3">{uniqueEvidence(document.evidence).map(e => <div key={e.id}>
-        <dt className="break-all">{e.object}</dt><dd className="break-all font-mono text-xs">{e.field_path}</dd>
+      <dl className="mt-3 space-y-3">{uniqueEvidence(document.evidence).filter(e=>!/(?:rank_source|result_type)$/.test(e.field_path)).map(e => <div key={e.id}>
+        <dt className="break-all">{readerTarget(e.object)}</dt><dd className="text-xs">{evidenceFieldLabel(e.field_path)}</dd>
       </div>)}</dl>
     </details>}
     <section aria-label="Action plan" className="space-y-5">
@@ -148,7 +152,7 @@ export function CapabilityReportDocument({ document, technicalDetails = false }:
       </section>)}
     </section>
     {document.clientNote ? <aside className="rounded-xl bg-[#f3f7f2] p-5"><h2 className="font-semibold">Note from your SEO</h2><p className="mt-2 whitespace-pre-wrap break-words">{document.clientNote}</p></aside> : null}
-    <footer><h2 className="font-semibold">Review limits</h2><ul className="mt-2 space-y-2">{readerLimits(limits, true).map((item, i) => <li key={i} className="break-words">{item}</li>)}</ul>
+    <footer><h2 className="font-semibold">Review limits</h2><ul className="mt-2 space-y-2">{readerLimits(displayLimits, true).map((item, i) => <li key={i} className="break-words">{item}</li>)}</ul>
       {limitDetails.length ? <details className="mt-4 text-sm"><summary className="cursor-pointer font-medium">Technical details</summary>
         <ul aria-label="Detailed review limits" className="mt-3 space-y-3">{limitDetails.map((item, i) => <li key={i} className="whitespace-pre-wrap break-words">{item}</li>)}</ul>
       </details> : null}
