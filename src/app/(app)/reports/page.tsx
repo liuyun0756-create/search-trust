@@ -50,7 +50,20 @@ export default async function ReportsPage() {
     catch { capabilityError = true; }
   }
   if(isReviewDeliveryEnabled()){try{reports.push(...await new ReviewDeliveryRepository(client).list(user.userId));}catch{capabilityError=true;}}
-  const failed = Boolean(error) || capabilityError;
+  // Left embeds retain saved Cases before any report or even a first reservation.
+  const { data: owned, error: caseError } = await client
+    .from("client_cases")
+    .select("id,business_name,primary_service,target_market,status,updated_at,analysis_jobs(status,created_at),workflow_charges(state,created_at)")
+    .eq("user_id", user.userId)
+    .in("analysis_jobs.job_type", ["prospect_report", "verified_report"])
+    .order("created_at", { referencedTable: "analysis_jobs", ascending: false })
+    .limit(1, { referencedTable: "analysis_jobs" })
+    .order("created_at", { referencedTable: "workflow_charges", ascending: false })
+    .limit(1, { referencedTable: "workflow_charges" })
+    .order("updated_at", { ascending: false });
+  const failed = Boolean(error || caseError) || capabilityError;
+  const empty = !reports.length && !owned?.length;
+  const balance = user.creditBalance;
   const cases = groupReportsByCase(reports);
 
   return (
@@ -62,13 +75,19 @@ export default async function ReportsPage() {
             <h1 className="text-[38px] font-black leading-[1.04] tracking-[-0.06em] sm:text-[50px]">Client Case workspace</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6c7b70]">{showClientServiceEntry() ? "Follow each business from the first prospect diagnosis to a verified action plan. Every generated version, evidence review and client deliverable stays attached to the same Case." : "Review your reports, edit the client version and share it when you’re ready."}</p>
           </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-4">
+            <div className="text-sm font-semibold text-[#314f39]">
+              <p>{Number.isSafeInteger(balance) ? `${balance} ${balance === 1 ? "credit" : "credits"}` : "Balance unavailable"}</p>
+              <Link href="/pricing" className="text-xs underline underline-offset-2">Buy credits</Link>
+            </div>
           <Link href="/cases/new" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#26432e] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#365d40]"><Plus className="h-4 w-4" /> Start a new Case</Link>
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-9 sm:px-8 lg:px-12 lg:py-12">
+      <section className="px-5 sm:px-8 lg:px-12"><div className="mx-auto max-w-6xl py-8">
         {failed ? <div role="alert" className="rounded-2xl border border-[#ead7c5] bg-[#fff8ee] p-5 text-sm font-bold text-[#8f5422]">Reports could not be loaded. Please refresh and try again.</div> : null}
-        {!failed && reports.length === 0 ? (
+        {!failed && empty ? (
           <div className="rounded-2xl border border-[#e3eae2] bg-white px-6 py-14 text-center sm:px-12">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#e7f2e2] text-[#65974e]"><FileSearch className="h-5 w-5" /></span>
             <h2 className="mt-6 text-2xl font-black tracking-[-0.04em]">No V2.2 reports yet</h2>
@@ -77,8 +96,8 @@ export default async function ReportsPage() {
           </div>
         ) : null}
 
-        {!failed && reports.length > 0 ? <ReportCaseWorkspace showService={showClientServiceEntry()} cases={cases} /> : null}
-      </section>
+        {!failed && !empty ? <ReportCaseWorkspace showService={showClientServiceEntry()} cases={cases} owned={owned ?? []} /> : null}
+      </div></section>
     </main>
   );
 }
