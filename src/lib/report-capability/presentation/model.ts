@@ -1,14 +1,29 @@
 export type Kind =
-  "title" | "lead" | "issue" | "search" | "strength" | "comparison" | "step";
+  | "masthead"
+  | "maps"
+  | "contact"
+  | "ranks"
+  | "reviews"
+  | "title"
+  | "lead"
+  | "issue"
+  | "search"
+  | "strength"
+  | "comparison"
+  | "step";
 export type Block = { kind: Kind; text: string[]; columns?: number };
 export type Brand = {
+  person?: string;
+  email?: string;
+  phone?: string;
+  booking?: string;
   name: string;
   contact: string;
   signature: string;
   logo: string;
 };
 export type PublicDocument = {
-  format: "client_presentation_v1";
+  format: "client_presentation_v1" | "client_presentation_v2";
   brand: Brand;
   blocks: Block[];
 };
@@ -17,6 +32,7 @@ export type Source = Block & {
   service?: string;
   incomplete?: boolean;
   technical?: boolean;
+  locked?: boolean;
   parent?: string;
 };
 export type Edit = { id: string; hidden: boolean; text: string[] };
@@ -46,12 +62,45 @@ export function resolveBlock(sources: Source[], edit: Edit): Block {
     ...(source?.columns ? { columns: source.columns } : {}),
   };
 }
+export function hasContact(b: Brand) {
+  return !!(b.email || b.phone || b.booking);
+}
+export function briefBrand(b: Brand, brief: boolean): Brand {
+  const { name, contact, logo, signature } = b;
+  return brief
+    ? { person: "", email: "", phone: "", booking: "", ...b }
+    : { name, contact, signature, logo };
+}
+export function safeBooking(url: string) {
+  try {
+    const u = new URL(url);
+    return (
+      /^https:\/\/[a-z0-9.-]+(:[0-9]+)?([/?#][^\s\\]*)?$/i.test(url) &&
+      !u.username &&
+      !u.password &&
+      !!u.hostname
+    );
+  } catch {
+    return false;
+  }
+}
+export const copyLimits: Partial<Record<Kind, number[]>> = {
+  title: [170],
+  lead: [320],
+  contact: [65, 170],
+  issue: [120, 300, 175, 35, 35],
+};
 export function publish(sources: Source[], sheet: Sheet): PublicDocument {
   return {
-    format: "client_presentation_v1",
+    format:
+      sources[0]?.kind === "masthead"
+        ? "client_presentation_v2"
+        : "client_presentation_v1",
     brand: { ...sheet.brand },
     blocks: sheet.edits
-      .filter((e) => !e.hidden)
+      .filter(
+        (e) => !e.hidden && (e.id !== "contact" || hasContact(sheet.brand)),
+      )
       .map((e) => resolveBlock(sources, e)),
   };
 }
@@ -70,7 +119,19 @@ export function validCopy(value: unknown, max = 1200): value is string {
 export function validBrand(b: Brand) {
   return (
     !!b &&
-    Object.keys(b).sort().join() === "contact,logo,name,signature" &&
+    (Object.keys(b).sort().join() === "contact,logo,name,signature" ||
+      (Object.keys(b).sort().join() ===
+        "booking,contact,email,logo,name,person,phone,signature" &&
+        validCopy(b.person, 90) &&
+        validCopy(b.phone, 32) &&
+        (!b.phone ||
+          (/^[+()\d .-]{5,32}$/.test(b.phone) &&
+            b.phone.replace(/\D/g, "").length >= 5)) &&
+        validCopy(b.email, 150) &&
+        (!b.email ||
+          /^[a-zA-Z0-9._%+'-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(b.email)) &&
+        validCopy(b.booking, 350) &&
+        (!b.booking || safeBooking(b.booking)))) &&
     validCopy(b.name, 100) &&
     validCopy(b.contact, 160) &&
     validCopy(b.signature, 240) &&
@@ -89,6 +150,8 @@ export function validSheet(sources: Source[], s: Sheet) {
     s.edits.length > 50
   )
     return false;
+  const brief = sources[0]?.kind === "masthead";
+  if (brief !== (s.brand.booking !== undefined)) return false;
   const ids = new Set<string>();
   for (const item of s.edits) {
     if (
@@ -103,6 +166,24 @@ export function validSheet(sources: Source[], s: Sheet) {
     ids.add(item.id);
     const source = sources.find((b) => b.id === item.id),
       kind = customKind(item.id);
+    if (brief) {
+      if (!source || source !== sources[ids.size - 1]) return false;
+      if (source.locked && item.text.some((v, i) => v !== source.text[i]))
+        return false;
+      if (
+        !source.locked &&
+        item.text.some(
+          (v, i) =>
+            !validCopy(v, copyLimits[source.kind]?.[i]) ||
+            (source.kind === "issue" &&
+              i === 2 &&
+              /\b(?:guarantee\w*|promise\w*|will (?:rank|get|deliver|bring|increase|generate|boost))\b.*\b(?:calls?|rank\w*|revenue|sales|leads?|traffic|top|first)\b/i.test(
+                v,
+              )),
+        )
+      )
+        return false;
+    }
     if (!source && !kind) return false;
     if (
       item.text.length !== (source?.text.length ?? (kind === "issue" ? 4 : 2))
@@ -117,5 +198,24 @@ export function validSheet(sources: Source[], s: Sheet) {
     )
       return false;
   }
-  return sources.every((b) => ids.has(b.id)) && s.edits.some((e) => !e.hidden);
+  return (
+    sources.every((b) => ids.has(b.id)) &&
+    s.edits.some(
+      (e) => !e.hidden && (e.id !== "contact" || hasContact(s.brand)),
+    )
+  );
+}
+
+// Suppress even the raw contact fields in the public JSON if the advisor
+// hides the invitation. The stored approval and account defaults stay intact.
+export function forPublicLink(doc: PublicDocument): PublicDocument {
+  if (
+    doc.format !== "client_presentation_v2" ||
+    doc.blocks.some((b) => b.kind === "contact")
+  )
+    return doc;
+  return {
+    ...doc,
+    brand: { ...doc.brand, person: "", phone: "", email: "", booking: "" },
+  };
 }

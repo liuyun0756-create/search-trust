@@ -21,7 +21,8 @@ export async function accountBrand(
 export function verifySnapshot(snapshot: Snapshot, source: string) {
   if (
     snapshot.source_checksum !== source ||
-    snapshot.document?.format !== "client_presentation_v1" ||
+    (snapshot.document?.format !== "client_presentation_v1" && snapshot.document?.format !== "client_presentation_v2") ||
+    (snapshot.document.format==="client_presentation_v2") !== (snapshot.document.brand?.booking!==undefined) ||
     !validBrand(snapshot.document.brand) ||
     canonicalDigest(snapshot.document) !== snapshot.document_digest
   )

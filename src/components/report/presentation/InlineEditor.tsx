@@ -2,6 +2,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   blank,
+  copyLimits,
+  validBrand,
+  hasContact,
   customKind,
   original,
   publish,
@@ -13,6 +16,7 @@ import {
   type Sheet,
   type Source,
 } from "@/lib/report-capability/presentation/model";
+import { noContact } from "@/lib/report-capability/presentation/brief-view";
 import { warnings } from "@/lib/report-capability/presentation/checks";
 import { saveCapabilityPdf } from "../CapabilityDeliveryActions";
 import { Paper, ReadingBlock, PublicPaper } from "./Paper";
@@ -87,12 +91,31 @@ function TextEditor({
 }) {
   const [text, setText] = useState(block.text);
   const { kind, columns } = resolveBlock(sources, block);
+  const brief = sources[0]?.kind === "masthead";
+  const canApply =
+    !brief ||
+    validSheet(sources, {
+      brand: { ...blank, person: "", phone: "", email: "", booking: "" },
+      edits: sources.map((s) =>
+        s.id === block.id ? { ...block, text } : original(s),
+      ),
+    });
   const labels =
-    kind === "issue"
-      ? ["Title", "Problem", "Why it matters", "What to do"]
-      : kind === "strength" && text.length > 1
-        ? ["Title", "Description"]
-        : ["Text"];
+    brief && kind === "issue"
+      ? [
+          "What to do",
+          "Why",
+          "What you get",
+          "Timing (optional)",
+          "Price (optional)",
+        ]
+      : kind === "contact"
+        ? ["Headline", "Invitation"]
+        : kind === "issue"
+          ? ["Title", "Problem", "Why it matters", "What to do"]
+          : kind === "strength" && text.length > 1
+            ? ["Title", "Description"]
+            : ["Text"];
   return (
     <Modal close={close}>
       <h2>Edit {kind}</h2>
@@ -106,7 +129,7 @@ function TextEditor({
           <textarea
             value={t}
             rows={columns ? 1 : 3}
-            maxLength={columns ? 600 : 1200}
+            maxLength={brief ? copyLimits[kind]?.[i] : columns ? 600 : 1200}
             onChange={(e) =>
               setText(text.map((v, j) => (i === j ? e.target.value : v)))
             }
@@ -114,10 +137,24 @@ function TextEditor({
         </label>
       ))}
       <div className={css.buttons}>
+        {!canApply && (
+          <p role="alert">
+            Use plain text. Describe deliverables without promising rankings,
+            calls or revenue.
+          </p>
+        )}
         <button onClick={close}>Cancel</button>
         <button
           className={css.primary}
-          disabled={text.some((v, i) => !v.trim() && !(columns && i === 1))}
+          disabled={
+            !canApply ||
+            text.some(
+              (v, i) =>
+                !v.trim() &&
+                !(columns && i === 1) &&
+                !(brief && kind === "issue" && i >= 3),
+            )
+          }
           onClick={() => save({ ...block, text })}
         >
           Apply text
@@ -135,8 +172,9 @@ function BrandForm({
   initial: Brand;
   defaults: Brand;
   close: () => void;
-  save: (b: Brand) => void;
+  save: (b: Brand, keep: boolean) => void;
 }) {
+  const [keep, setKeep] = useState(true);
   const [brand, set] = useState(initial),
     [error, fail] = useState(""),
     [reading, busy] = useState(false);
@@ -173,6 +211,19 @@ function BrandForm({
           onChange={(e) => set({ ...brand, name: e.target.value })}
         />
       </label>
+      {brand.booking !== undefined &&
+        (["person", "email", "phone", "booking"] as const).map((k, i) => (
+          <label key={k}>
+            {["Contact person", "Email", "Phone", "Booking link (https://)"][i]}
+            <input
+              maxLength={[90, 150, 32, 350][i]}
+              value={brand[k]}
+              onChange={(e) =>
+                set({ ...brand, [k]: e.target.value.trimStart() })
+              }
+            />
+          </label>
+        ))}
       <label>
         Contact
         <input
@@ -208,17 +259,34 @@ function BrandForm({
           </button>
         </div>
       )}
-      <p>
-        Saved to your account for future reports. Existing links keep their
-        original branding.
-      </p>
+      {brand.booking !== undefined ? (
+        <label>
+          <input
+            type="checkbox"
+            checked={keep}
+            onChange={(e) => setKeep(e.target.checked)}
+          />{" "}
+          Save as account default
+        </label>
+      ) : (
+        <p>
+          Saved to your account for future reports. Existing links keep their
+          original branding.
+        </p>
+      )}
+      {!validBrand(brand) && (
+        <p role="alert">
+          Check your details. Use a valid email, phone number and an HTTPS
+          booking link or leave them blank.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className={css.buttons}>
         <button onClick={close}>Cancel</button>
         <button
-          disabled={reading || !!error}
+          disabled={reading || !!error || !validBrand(brand)}
           className={css.primary}
-          onClick={() => save(brand)}
+          onClick={() => save(brand, keep)}
         >
           Save brand
         </button>
@@ -241,6 +309,7 @@ export function InlineEditor({
     [sheet, setSheet] = useState(initial),
     [field, edit] = useState<Edit | null>(null),
     [branding, brand] = useState(false);
+  const brief = sources[0]?.kind === "masthead";
   const [asDefault, remember] = useState(false),
     [account, setAccount] = useState(defaults);
   const [current, setRevision] = useState(revision),
@@ -509,7 +578,7 @@ export function InlineEditor({
         <nav aria-label="Report reading view" className={css.viewTabs}>
           <span aria-current="page">Client report</span>
           <a href={evidenceHref}>Evidence</a>
-          {editing && (
+          {editing && !brief && (
             <>
               <button disabled={busy} onClick={() => add("issue")}>
                 + Issue
@@ -550,6 +619,7 @@ export function InlineEditor({
               )}
             </div>
           </details>
+          {brief && !hasContact(sheet.brand) && <p role="note">{noContact}</p>}
           <div className={css.brandRow}>
             <div>
               <strong>Brand settings</strong>
@@ -640,21 +710,27 @@ export function InlineEditor({
                       >
                         {item.hidden ? "Show" : "Hide"}
                       </button>
-                      <button
-                        disabled={i === 0}
-                        aria-label="Move up"
-                        onClick={() => move(i, i - 1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        disabled={i === sheet.edits.length - 1}
-                        aria-label="Move down"
-                        onClick={() => move(i, i + 1)}
-                      >
-                        ↓
-                      </button>
-                      <button onClick={() => edit(item)}>Edit text</button>
+                      {!brief && (
+                        <>
+                          <button
+                            disabled={i === 0}
+                            aria-label="Move up"
+                            onClick={() => move(i, i - 1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            disabled={i === sheet.edits.length - 1}
+                            aria-label="Move down"
+                            onClick={() => move(i, i + 1)}
+                          >
+                            ↓
+                          </button>
+                        </>
+                      )}
+                      {!src?.locked && (
+                        <button onClick={() => edit(item)}>Edit text</button>
+                      )}
                       {src ? (
                         <button
                           onClick={() =>
@@ -679,6 +755,15 @@ export function InlineEditor({
                     </div>
                     {item.hidden ? (
                       <p>Hidden · {b.text[0]}</p>
+                    ) : brief ? (
+                      <div>
+                        <strong>{b.kind === "issue" ? "Job" : b.kind}</strong>
+                        {src?.locked ? (
+                          <p>Saved evidence · {b.text[0]}</p>
+                        ) : (
+                          b.text.map((line, j) => <p key={j}>{line}</p>)
+                        )}
+                      </div>
                     ) : (
                       <ReadingBlock block={b} showSearchLegend />
                     )}
@@ -717,8 +802,8 @@ export function InlineEditor({
           initial={sheet.brand}
           defaults={account}
           close={() => brand(false)}
-          save={(b) => {
-            remember(true);
+          save={(b, keep) => {
+            remember(keep);
             change(sheet.edits, b);
             brand(false);
           }}

@@ -105,3 +105,25 @@ it("uses the same status wording on the page and Send preview, without rewriting
  expect(screen.getAllByText(searchLegend)).toHaveLength(2);
  for(const note of screen.getAllByText(searchLegend)) expect(note.closest("thead")).not.toBeNull();
 });
+
+it("briefs allow hiding but not rewriting observations, warn before sending without contact and accept HTTPS", async()=>{
+ mockDelivery();
+ const {briefSources}=await import("@/lib/report-capability/presentation/brief-sources");
+ const {briefBrand}=await import("@/lib/report-capability/presentation/model");
+ const blocks=briefSources(report,ownerSources(report,initialCapabilityRevision(report)),[]);
+ const brand=briefBrand(blank,true);
+ render(<InlineEditor {...props} sources={blocks} approved frozen={publish(blocks,{brand,edits:blocks.map(original)})}
+   initial={{brand,edits:blocks.map(original)}} defaults={brand}/>);
+ click("Edit");
+ expect(screen.getAllByRole("button",{name:"Edit text"})).toHaveLength(blocks.filter(b=>!b.locked).length);
+ expect(screen.getAllByRole("button",{name:"Hide"})).toHaveLength(blocks.length);
+ click("Exit edit mode");click("Send to client");
+ expect(screen.getByText(/Add a booking link/)).toBeVisible();
+ expect(screen.getByRole("button",{name:"Copy link"})).toBeEnabled();
+ click("Edit brand");
+ const input=screen.getByLabelText(/Booking link/);
+ fireEvent.change(input,{target:{value:"http://example.org"}});
+ expect(screen.getByRole("button",{name:"Save brand"})).toBeDisabled();
+ fireEvent.change(input,{target:{value:"https://example.org"}});
+ expect(screen.getByRole("button",{name:"Save brand"})).toBeEnabled();
+});

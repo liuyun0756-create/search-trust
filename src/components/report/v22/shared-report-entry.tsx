@@ -14,7 +14,7 @@ import type {ReviewClientDocument} from "@/lib/review-reports/projection";
 
 import type {PublicDocument} from "@/lib/report-capability/presentation/model";
 import {BrandedShare} from "../presentation/BrandedShare";
-type ResolvedShare = {schemaVersion:"client_presentation_v1";document:PublicDocument} | { report: ClientReportV22ViewModel;schemaVersion?:never } | {schemaVersion:"2.2.2";delivery:ApprovedCapabilityDelivery} | {schemaVersion:"2.2.3";delivery:ReviewClientDocument};
+type ResolvedShare = {schemaVersion:PublicDocument["format"];document:PublicDocument} | { report: ClientReportV22ViewModel;schemaVersion?:never } | {schemaVersion:"2.2.2";delivery:ApprovedCapabilityDelivery} | {schemaVersion:"2.2.3";delivery:ReviewClientDocument};
 
 export function SharedReportEntry() {
   const [state, setState] = useState<
@@ -53,7 +53,7 @@ export function SharedReportEntry() {
   }, []);
 
   if (state.status === "ready") {
-    if(state.value.schemaVersion==="client_presentation_v1")return <BrandedShare document={state.value.document} token={state.token}/>;
+    if("document" in state.value)return <BrandedShare document={state.value.document} token={state.token}/>;
     if(state.value.schemaVersion==="2.2.3")return <ReviewSharedReport delivery={state.value.delivery} token={state.token}/>;
     if(state.value.schemaVersion==="2.2.2")return <CapabilitySharedReport delivery={state.value.delivery} token={state.token}/>;
     return <SharedClientReportShell report={state.value.report} token={state.token} />;

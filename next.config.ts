@@ -12,18 +12,22 @@ const nextConfig: NextConfig = {
       "./public/fonts/capability/ReportSans-Regular.ttf",
       "./public/fonts/capability/ReportSans-Bold.ttf",
       "./public/fonts/capability/OFL.txt",
+      "./public/fonts/capability/lato-*.woff",
     ],
     "/api/share/pdf": [
       "./public/fonts/capability/*.ttf",
       "./public/fonts/capability/OFL.txt",
+      "./public/fonts/capability/lato-*.woff",
     ],
     "/api/v2/cases/*/reports/*/client-pdf": [
       "./public/fonts/capability/*.ttf",
       "./public/fonts/capability/OFL.txt",
+      "./public/fonts/capability/lato-*.woff",
     ],
     "/api/v2/cases/*/reports/*/review/client-pdf": [
       "./public/fonts/capability/*.ttf",
       "./public/fonts/capability/OFL.txt",
+      "./public/fonts/capability/lato-*.woff",
     ],
   },
   async headers() {

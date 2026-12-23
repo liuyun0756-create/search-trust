@@ -8,7 +8,7 @@ function words(text: string) {
 const recruitment = /\b(?:jobs?|careers?|employment)\b/i;
 const excluded = /(?:^|[/_-])(?:careers?|jobs?|employment|blog|news|tag|category|author|_dm)(?:[/_-]|$)/i;
 const key = (url: string) => url.replace(/\/$/, "").replace("://www.", "://").toLowerCase();
-export type ServiceEvidence = { navigation: string[]; rejected: Set<string>; checked: Set<string>; timedOut?: Set<string> };
+export type ServiceEvidence = { navigation: string[]; rejected: Set<string>; checked: Set<string>; timedOut?: Set<string>; servicePages?: Set<string> };
 
 // Keep the full inventory on the server. Only the selected, validated URL can enter copy.
 export function serviceEvidence(pages: unknown): ServiceEvidence {

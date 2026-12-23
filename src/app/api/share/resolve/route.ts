@@ -1,3 +1,4 @@
+import { forPublicLink } from "@/lib/report-capability/presentation/model";
 import { NextResponse } from "next/server";
 
 import { readShareToken } from "@/lib/report-shares/public-request";
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   try {
     const resolved = await resolveVersionedShare(token);
     if (resolved.kind === "capability" && resolved.value.delivery.presentation)
-      return NextResponse.json({schemaVersion:"client_presentation_v1",document:resolved.value.delivery.presentation},{headers:HEADERS});
+      return NextResponse.json({schemaVersion:resolved.value.delivery.presentation.format,document:forPublicLink(resolved.value.delivery.presentation)},{headers:HEADERS});
     return NextResponse.json(resolved.kind === "review" ? {schemaVersion:"2.2.3",...resolved.value} : resolved.kind === "capability" ? {schemaVersion:"2.2.2",...resolved.value} : resolved.value, { headers: HEADERS });
   } catch (error) {
     if (error instanceof ReportShareNotFoundError) {
