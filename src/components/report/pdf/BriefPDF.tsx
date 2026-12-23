@@ -60,9 +60,23 @@ const s = StyleSheet.create({
   },
   side: { fontSize: 8, width: "13%", textAlign: "center" },
 });
+// preparePresentation normalizes every approved logo to PNG. Size the
+// layout box itself from IHDR so a narrow mark leaves no empty gutter.
+function logoSize(logo: string) {
+  if (!logo) return null;
+  const header = Buffer.from(logo.split(",")[1].slice(0, 32), "base64");
+  const width = header.readUInt32BE(16);
+  const height = header.readUInt32BE(20);
+  const scale = Math.min(120 / width, 28 / height);
+  return { width: width * scale, height: height * scale };
+}
+
 export function BriefPDF(doc: PublicDocument) {
   const v = briefView(doc),
     b = v.brand;
+  const logo = logoSize(b.logo);
+  // Letter width minus margins, mark, gap, company name and 12pt separation.
+  const bylineWidth = Math.min(318, 612 - 80 - (logo ? logo.width + 7 : 0) - 174 - 12);
   // Let shorter result lists breathe. Leave room for the contact band, and
   // stay compact when all ten keywords and all three proposals are present.
   const short = v.ranks.length <= 7;
@@ -88,12 +102,11 @@ export function BriefPDF(doc: PublicDocument) {
         <Page size="LETTER" style={s.page}>
           <View style={s.row}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {b.logo && (
+              {logo && (
                 <Image
                   src={b.logo}
                   style={{
-                    width: 28,
-                    height: 28,
+                    ...logo,
                     objectFit: "contain",
                     objectPosition: "left center",
                     marginRight: 7,
@@ -102,7 +115,7 @@ export function BriefPDF(doc: PublicDocument) {
               )}
               <Text style={[s.bold, { maxWidth: 174, fontSize: 12 }]}>{b.name}</Text>
             </View>
-            <Text style={[s.tiny, { maxWidth: 318, textAlign: "right" }]}>{v.byline}</Text>
+            <Text style={[s.tiny, { maxWidth: bylineWidth, textAlign: "right" }]}>{v.byline}</Text>
           </View>
           {v.title && (
             <Text

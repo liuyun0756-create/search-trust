@@ -1,3 +1,5 @@
+import { cloneElement } from "react";
+import sharp from "sharp";
 import { it, expect, vi, afterEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { renderToBuffer } from "@react-pdf/renderer";
@@ -283,8 +285,10 @@ it("Burton: an unverified service and near me cannot headline; a confirmed trade
   expect(result.lead).not.toMatch(/duct cleaning|electrical services|near me/);
   expect(result.jobs.map((j) => j.name)).toEqual([
     "Update your Google profile for “HVAC contractor Omaha”",
-    "Improve the landing page for “HVAC contractor near me”",
+    "Improve your HVAC contractor page",
   ]);
+  expect(result.jobs[1].why).toContain("HVAC contractor near me");
+  expect(result.jobs[1].why).toContain("#6");
   expect(result.jobs[1].deliver).toBe(
     "Your service page rewritten around what customers ask for, with areas served and a clear way to book.",
   );
@@ -503,4 +507,59 @@ it("keeps a bound peer ahead of the fallback even when a different business rank
     peer: "Matched",
     position: "2",
   });
+});
+
+it("keeps the first page job when near me and the city describe the same work", () => {
+  const terms = ["HVAC contractor near me", "HVAC contractor Omaha"];
+  const { issue, view } = rankingFixture(terms, ["#6", "#5"]);
+  const jobs = [issue("organic_gap", 0), issue("service_gap", 1)];
+  const result = view(jobs, terms);
+  expect(result.jobs).toHaveLength(1);
+  expect(result.jobs[0].name).toContain("HVAC contractor Omaha");
+  const profile = view([issue("local_edge", 0)], terms).jobs[0];
+  expect(profile.name).toBe("Update your Google profile for “HVAC contractor”");
+  expect(profile.why).toContain("HVAC contractor near me");
+  expect(profile.why).toContain("#6");
+});
+
+type LayoutNode = {
+  box: { left: number; width: number; height: number };
+  children: LayoutNode[];
+};
+
+it.each([
+  [400, 100, 112, 28],
+  [100, 100, 28, 28],
+  [100, 400, 7, 28],
+  [600, 100, 120, 20],
+  [0, 0, 0, 0],
+])("lays out the Letter header for a %i × %i mark without overlap", async (width, height, w, h) => {
+  const logo = width ? "data:image/png;base64," + (await sharp({
+    create: { width, height, channels: 3, background: "#204636" },
+  }).png().toBuffer()).toString("base64") : "";
+  const list = briefSources(report, base, []);
+  const doc = publish(list, {
+    brand: { ...brand, logo, name: "Atelier Boréal Heating and Cooling Services of Nebraska" },
+    edits: list.map(original),
+  });
+  doc.blocks[0].text[0] = "Plomberie et chauffage de la région métropolitaine de Montréal".repeat(2);
+  let layout: LayoutNode;
+  await renderToBuffer(cloneElement(PresentationPDF(doc), {
+    onRender: (data: { _INTERNAL__LAYOUT__DATA_: LayoutNode }) => {
+      layout = data._INTERNAL__LAYOUT__DATA_;
+    },
+  }));
+  const header = layout!.children[0].children[0];
+  const [left, right] = header.children;
+  expect(header.box.left + left.box.left).toBeCloseTo(40);
+  if (logo) {
+    const mark = left.children[0].box;
+    expect(mark.left).toBe(0);
+    expect(mark.width).toBeCloseTo(w);
+    expect(mark.height).toBeCloseTo(h);
+  }
+  const name = left.children[logo ? 1 : 0].box;
+  expect(name.left).toBeCloseTo(logo ? w + 7 : 0);
+  expect(left.box.left + name.left + name.width).toBeLessThan(right.box.left);
+  expect(right.box.left + right.box.width).toBeLessThanOrEqual(532.01);
 });

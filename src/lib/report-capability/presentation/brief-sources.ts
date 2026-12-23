@@ -185,7 +185,8 @@ function job(
   review: string,
 ) {
   const family = s.id.slice(6);
-  const term = query ? "“" + query + "”" : "the service";
+  const cleanQuery = query?.replace(/\bnear\s+me\b/gi, "").trim();
+  const term = cleanQuery ? "“" + cleanQuery + "”" : "the service";
   let [what, why] = s.text;
   let deliverable = "A written checklist of the changes and a record of the checks performed.";
   if (family === "review_market") {
@@ -221,6 +222,10 @@ function job(
     what = "Reconcile your contact details";
     deliverable = "A side-by-side listing of contact details and corrections for each source.";
   }
+  if (query && cleanQuery !== query && /^(Improve|Build|Create).*?\bpage\b/i.test(what)) {
+    what = "Improve your " + (cleanQuery || "service") + " page";
+  }
+  what = what.replace(/\s*\bnear\s+me\b/gi, "").trim();
   const [nameLimit, whyLimit, deliverLimit] = copyLimits.issue!;
   const page = family === "organic_gap" || family === "service_gap";
   what = fit(
@@ -483,18 +488,27 @@ export function briefSources(
     ["Give us 15 minutes", "We’ll walk you through the work we recommend and what each job involves."],
     false,
   );
-  for (const { s, term } of issues.slice(0, 3)) {
-    out.push(
-      job(
-        report,
-        s,
-        term?.q,
-        term?.rank ?? 0,
-        term?.depth ?? 0,
-        !!term && servicePages.has(term.q),
-        review,
-      ),
+  // Compare work, not just searches: a profile and a page are different
+  // deliverables even for the same term. Keep the headline job first.
+  const seen = new Map<string, boolean>();
+  let jobCount = 0;
+  for (const { s, term } of issues) {
+    const item = job(
+      report,
+      s,
+      term?.q,
+      term?.rank ?? 0,
+      term?.depth ?? 0,
+      !!term && servicePages.has(term.q),
+      review,
     );
+    const near = !!term && /\bnear\s+me\b/i.test(term.q);
+    const action = /\bpage\b/i.test(item.text[0]) ? "page" : "profile";
+    const key = term ? action + ":" + topic(term.q, city) : item.id;
+    if (seen.has(key) && (near || seen.get(key))) continue;
+    seen.set(key, near);
+    out.push(item);
+    if (++jobCount === 3) break;
   }
   if (queries.length)
     add(
