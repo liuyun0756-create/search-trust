@@ -1,5 +1,7 @@
 "use client";
 
+import { GridCompetitorPicker } from "./GridCompetitorPicker";
+import { gridIntent } from "@/lib/local-rank-grid/services";
 import {profileConflict} from "@/lib/preflight-v22/domain-conflict";
 import {supportsIndustry} from "@/lib/target-keywords/industry";
 import {sameTargetMarket} from "@/lib/report-v22/normalization";
@@ -74,7 +76,7 @@ function planningBlockedMessage(status: PlanningStatus) {
   }
 }
 
-export function NewCaseWorkspace({showService=false,planningEnabled=false,keywordsEnabled=false,industryEnabled:industryAccountEnabled=false}:{showService?:boolean;industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
+export function NewCaseWorkspace({gridEnabled=false,showService=false,planningEnabled=false,keywordsEnabled=false,industryEnabled:industryAccountEnabled=false}:{gridEnabled?:boolean;showService?:boolean;industryEnabled?:boolean;planningEnabled?:boolean;keywordsEnabled?:boolean}={}) {
   const [draft, setDraft] = useState<NewCaseDraft>(() => createNewCaseDraft(undefined,undefined,{target_keywords_enabled:keywordsEnabled}));
   const [editingKeywordScope,setEditingKeywordScope]=useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -362,6 +364,9 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
           primary_service: confirmation.primary_service,
           target_market: confirmation.target_market,
           queries: keywordMode?draft.discovery_keywords!.queries:discoveryQueries(confirmation),
+          ...(gridEnabled && keywordMode ? gridIntent(draft.local_rank_grid) : {}),
+          ...(gridEnabled && keywordMode && draft.local_rank_grid && competitors.length !== 3
+            ? { generation_limits: { competitor_count: competitors.length } } : {}),
           competitors,
           first_party_snapshots: [],
           parent_report: null,
@@ -425,7 +430,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
     } finally {
       submittingAnalysis.current = false;
     }
-  }, [authenticatedFetch, draft.analysis_idempotency_key, draft.analysis_job_id, draft.business_confirmation, draft.discovery_status, draft.previous_analysis_job_id, draft.prospect_workflow_id, draft.selected_competitor_ids, paymentHandoff.caseId,planningActive,planningBlocked,planningMessage,planning.revision,workflowClosed,keywordMode,keywordProblem,draft.discovery_keywords,draft.target_keywords]);
+  }, [authenticatedFetch, draft.analysis_idempotency_key, draft.analysis_job_id, draft.business_confirmation, draft.discovery_status, draft.previous_analysis_job_id, draft.prospect_workflow_id, draft.selected_competitor_ids, paymentHandoff.caseId,planningActive,planningBlocked,planningMessage,planning.revision,workflowClosed,keywordMode,keywordProblem,draft.discovery_keywords,draft.target_keywords,gridEnabled,draft.local_rank_grid]);
 
   useEffect(() => {
     if (persistenceBlocked.current || workflowClosed || draft.stage !== "auth_handoff" || paymentHandoff.status !== "unlocked" || draft.goal !== "win_new_client") return;
@@ -612,6 +617,7 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
           primary_service: confirmation.primary_service,
           target_market: confirmation.target_market,
           queries: keywordMode?draft.target_keywords!.binding!.queries:discoveryQueries(confirmation),
+          ...(gridEnabled && keywordMode ? gridIntent(draft.local_rank_grid) : {}),
           search_language: "en",
           search_device: "mobile",
           supplemental_website_urls: normalizedSupplements,
@@ -807,11 +813,13 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
               }}>Use saved market: {existing.market.display_name}</button>
               <button type="button" onClick={()=>setEditingKeywordScope(true)}>Edit scope</button>
             </section>:<TargetKeywordSetup industry={industryEnabled}
+              grid={gridEnabled ? { edits: draft.grid_edits, onEdit: edits => setDraft(current =>
+                reduceWorkspaceState(current, {type: "EDIT_GRID_SERVICES", edits})) } : undefined}
               caseId={paymentHandoff.caseId} profileUrl={draft.business_confirmation.business_identity.public_gbp_url??null} scope={keywordScope} preflight={draft.preflight} value={draft.target_keywords??null}
               onEdit={items=>setDraft(current=>reduceWorkspaceState(current,{type:"EDIT_TARGET_KEYWORDS",items}))}
               blocked={branchSaving || !!autoBranch || !isSignedIn || !!draftProblem || creditBalance===null}
               balance={creditBalance} reviews={!!draft.branch_confirmation}
-              onConfirm={value=>{requestedBinding.current=value; setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value}));}}
+              onConfirm={(value,services)=>{requestedBinding.current=value; setDraft(current=>reduceWorkspaceState(current,{type:"CONFIRM_TARGET_KEYWORDS",value,services}));}}
               onRetryCase={()=>void saveCase()} caseMessage={paymentHandoff.message}/>:null}
             {draft.stage === "prospect_start" && draft.business_confirmation && (
               <ProspectStartStep
@@ -829,7 +837,26 @@ export function NewCaseWorkspace({showService=false,planningEnabled=false,keywor
             )}
             {draft.stage === "competitor_discovery_running" && <PreflightStatus kind="loading" title="Finding qualified local competitors" message={draft.discovery_status?.message ?? "The durable discovery task is checking market results and validating candidate websites."} progress={draft.discovery_status?.progress} />}
             {draft.stage === "competitor_discovery_failed" && <PreflightStatus kind="error" title="Competitor discovery needs attention" message={draft.discovery_error?.message ?? "The competitor search could not be completed."} onRetry={draft.discovery_error?.retryable === false ? undefined : () => void retryDiscovery()} onEdit={editBusinessScope} editLabel="Edit business scope" />}
-            {draft.stage === "competitor_confirmation" && draft.discovery_status?.result && (industryEnabled&&keywordMode?<section className="space-y-5">
+            {draft.stage === "competitor_confirmation" && draft.discovery_status?.result && (gridEnabled && draft.discovery_status.result.local_rank_grid_rivals ? (
+              <section className="space-y-5">
+                <h1 className="text-3xl font-semibold tracking-tight">Confirm competitors</h1>
+                <GridCompetitorPicker customer={draft.business_confirmation?.business_identity.business_name}
+                  rivals={draft.discovery_status.result.local_rank_grid_rivals}
+                  candidates={draft.discovery_status.result.candidates.map(c => ({
+                    id: c.competitor_id, name: c.business_name, website: c.website_url, reason: c.relevance_reason,
+                  }))}
+                  selected={draft.selected_competitor_ids}
+                  onChange={competitor_ids => setDraft(current => reduceWorkspaceState(current, { type: "SELECT_COMPETITORS", competitor_ids }))} />
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4" onClick={editBusinessScope}>Edit business scope</button>
+                  <button type="button" className="min-h-12 rounded-xl bg-[#234b38] px-6 text-sm font-semibold text-white disabled:opacity-50"
+                    disabled={!draft.discovery_status.result.ready_for_confirmation || !draft.selected_competitor_ids.length}
+                    onClick={() => setDraft(current => reduceWorkspaceState(current, {type: "CONFIRM_COMPETITORS"}))}>
+                    Confirm {draft.selected_competitor_ids.length} {draft.selected_competitor_ids.length === 1 ? "competitor" : "competitors"}
+                  </button>
+                </div>
+              </section>
+            ) : industryEnabled&&keywordMode?<section className="space-y-5">
               <h2 className="text-xl font-semibold">Your local comparison</h2>
               {draft.discovery_status.result.candidates.map(c=><div key={c.competitor_id}><strong>{c.business_name}</strong><p>{c.relevance_reason}</p></div>)}
               {draft.discovery_status.result.ready_for_confirmation?<button className="rounded-lg bg-[#26432e] p-3 text-white" onClick={()=>setDraft(current=>reduceWorkspaceState(reduceWorkspaceState(current,{type:"SELECT_COMPETITORS",competitor_ids:current.discovery_status?.result?.candidates.map(c=>c.competitor_id)??[]}),{type:"CONFIRM_COMPETITORS"}))}>Continue with these local peers</button>:<p role="alert">Not enough local businesses with a matching Google profile. Review your service and market.</p>}

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {isLocalE2ETestMode} from '@/lib/e2e-v22/config';
+import {E2E_IDENTITY,isLocalE2ETestMode} from '@/lib/e2e-v22/config';
+import {localGridAccount} from '@/lib/local-rank-grid/config';
 import {NewCaseWorkspace} from '@/components/cases/new-case-workspace';
 import {CapabilityReportDocument} from '@/components/report/CapabilityReportDocument';
 import {projectCapabilityReport} from '@/lib/report-capability/projection';
@@ -11,6 +12,7 @@ export const metadata={robots:{index:false,follow:false},title:'Offline confirme
 export default async function Page({searchParams}:{searchParams:Promise<{view?:string}>}){
  if(!isLocalE2ETestMode())notFound();
  const {view}=await searchParams;
+ if(view==="map")return <NewCaseWorkspace keywordsEnabled industryEnabled gridEnabled={localGridAccount(E2E_IDENTITY.internalUserId)}/>;
  if(!view||view==="industry")return <NewCaseWorkspace keywordsEnabled industryEnabled={view==="industry"}/>;
  const checked=validateCapabilityReport(sample);if(!checked.ok)throw Error('Invalid local confirmed keyword fixture');
  const advisor=view==='advisor';

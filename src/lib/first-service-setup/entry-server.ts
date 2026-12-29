@@ -1,4 +1,7 @@
 import "server-only";
+import { matchesGridIntent } from "../local-rank-grid/rivals";
+import { localGridAccount } from "../local-rank-grid/config";
+import { validGridRequest } from "../local-rank-grid/services";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isRecord, isUuid } from "../verified-analysis-v22/contracts";
 import { canonicalDigest, canonicalJsonText } from "../verified-analysis-v22/digest";
@@ -34,8 +37,14 @@ export class FirstServiceEntryRepository {
       created_at:isRecord(r.result)?r.result.created_at:null,updated_at:isRecord(r.result)?r.result.created_at:null});
     if(result && (!result.ok||result.value.result?.case_id!==caseId))throw new EntryError("UNAVAILABLE");
     const current=request?.ok?request.value:null,found=result?.ok?result.value.result:null;
+    if (found?.local_rank_grid_rivals && (!matchesGridIntent(found.local_rank_grid_rivals, current?.local_rank_grid)
+      || !isRecord(w) || found.discovery_id !== w.current_discovery_job_id)) throw new EntryError("UNAVAILABLE");
     const service=business.value.primary_service,market=business.value.target_market.display_name;
+    const {display_name, country_code, city, region} = business.value.target_market;
     const view: EntryView={caseId,scopeHash:canonicalDigest(r.business),creditBalance:r.credit_balance as number,
+      ...(localGridAccount(userId) ? { gridMarket: {display_name, country_code, city, region},
+        ...(found?.local_rank_grid_rivals ? {gridRivals: found.local_rank_grid_rivals,
+          gridCustomerName: current?.business_identity.business_name} : {}) } : {}),
       sourcesReady:gsc.ready&&ga4.ready&&!!business.value.business_identity.public_gbp_url,otherWork:r.other_work,
       gscSnapshotId:gsc.id,ga4SnapshotId:ga4.id,service,market,
       queries:current?.queries??[`${service} ${market}`,`${service} near me`,`${service} local service`],
@@ -53,9 +62,12 @@ export class FirstServiceEntryRepository {
     if(command.action==="start") {
       if(view.otherWork||(w&&w.phase!=="failed")||!view.sourcesReady)throw new EntryError("NOT_READY");
       if(command.scopeHash!==view.scopeHash)throw new EntryError("CONFLICT");
+      if (command.local_rank_grid && (!view.gridMarket || !validGridRequest(command.local_rank_grid, view.gridMarket)))
+        throw new EntryError("CONFLICT");
       await new FirstServiceDiscoveryRepository(this.db).reserve({userId:user,caseId,workflowId:command.workflowId,
         discoveryJobId:command.discoveryId,idempotencyKey:command.workflowId,
-        request:{case_id:caseId,...business,queries:command.queries},gscSnapshotId:command.gscSnapshotId,ga4SnapshotId:command.ga4SnapshotId});
+        request:{case_id:caseId,...business,queries:command.queries,
+          ...(command.local_rank_grid ? {local_rank_grid:command.local_rank_grid} : {})},gscSnapshotId:command.gscSnapshotId,ga4SnapshotId:command.ga4SnapshotId});
     } else {
       if(!w||w.id!==command.workflowId)throw new EntryError("CONFLICT");
       if(command.action==="supplement"||command.action==="refresh") {
@@ -68,11 +80,13 @@ export class FirstServiceEntryRepository {
         if(selected.length!==command.websites.length)throw new EntryError("CONFLICT");
         const envelope={schema_version:"v22_first_service_collection_v1",collection_request:{case_id:caseId,
           business_identity:request.business_identity,primary_service:request.primary_service,target_market:request.target_market,queries:request.queries,
+          ...(request.local_rank_grid ? {local_rank_grid:request.local_rank_grid} : {}),
           competitors:selected.map(c=>({competitor_id:c.competitor_id,business_name:c.business_name,website_url:c.website_url,
             public_gbp_url:c.public_gbp_url,confirmation_source:"user"})),
           generation_limits:{max_site_urls:500,max_deep_pages:50,max_competitor_pages_each:10,competitor_count:selected.length,max_pagespeed_pages:5,max_review_samples_each:30}},
           competitor_discovery:{discovery_id:result.discovery_id,candidate_digest:result.candidate_digest,
-            market_snapshot_id:result.market_snapshot_id,market_snapshot_checksum:result.market_snapshot_checksum}};
+            market_snapshot_id:result.market_snapshot_id,market_snapshot_checksum:result.market_snapshot_checksum,
+            ...(result.local_rank_grid_snapshot ? {local_rank_grid_snapshot:result.local_rank_grid_snapshot} : {})}};
         const {error}=await this.db.rpc(this.planningEnabled?"confirm_v22_first_service_entry_with_planning":"confirm_v22_first_service_entry",{p_user_id:user,p_case_id:caseId,p_workflow_id:w.id,
           p_discovery_job_id:command.discoveryId,p_gsc_snapshot_id:command.gscSnapshotId,p_ga4_snapshot_id:command.ga4SnapshotId,p_request_canonical:canonicalJsonText(envelope),
           ...(this.planningEnabled?{p_planning_revision:command.planningRevision}:{})});

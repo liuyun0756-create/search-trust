@@ -1,3 +1,4 @@
+import { validGridRequest, type GridMarket, type GridService } from "../local-rank-grid/services";
 import { isRecord, isUuid } from "../verified-analysis-v22/contracts";
 
 export type EntryCommand = {
@@ -6,6 +7,7 @@ export type EntryCommand = {
   gscSnapshotId: string; ga4SnapshotId: string;
   scopeHash: string; acceptedCredit: boolean; queries: string[]; websites: string[];
   planningRevision?: number;
+  local_rank_grid?: GridService[];
 };
 export type EntryView = {
   caseId: string; scopeHash: string; creditBalance: number; sourcesReady: boolean; otherWork: boolean;
@@ -15,9 +17,13 @@ export type EntryView = {
     phase: "discovering" | "needs_competitors" | "awaiting_confirmation" | "refresh_required" | "analyzing" | "completed" | "failed" };
   candidates: { website: string; name: string; reason: string }[];
   supplements: string[];
+  gridMarket?: GridMarket;
+  gridCustomerName?: string;
+  gridRivals?: import("../local-rank-grid/rivals").GridRivals;
 };
 export function parseEntryCommand(value: unknown): EntryCommand | null {
-  if (!isRecord(value) || Object.keys(value).filter(k=>k!=="planningRevision").sort().join() !== ["action","workflowId","discoveryId","operationId","gscSnapshotId","ga4SnapshotId","scopeHash","acceptedCredit","queries","websites"].sort().join()
+  if (!isRecord(value) || Object.keys(value).filter(k=>k!=="planningRevision" && k!=="local_rank_grid").sort().join() !== ["action","workflowId","discoveryId","operationId","gscSnapshotId","ga4SnapshotId","scopeHash","acceptedCredit","queries","websites"].sort().join()
+    || (Object.hasOwn(value,"local_rank_grid") && (value.action !== "start" || !validGridRequest(value.local_rank_grid)))
     || (Object.hasOwn(value,"planningRevision") && (!Number.isSafeInteger(value.planningRevision)||(value.planningRevision as number)<0||(value.planningRevision as number)>2147483647))
     || !["start","supplement","refresh","confirm"].includes(value.action as string)
     || ![value.workflowId,value.discoveryId,value.operationId,value.gscSnapshotId,value.ga4SnapshotId].every(isUuid)

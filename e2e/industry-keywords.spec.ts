@@ -22,6 +22,7 @@ test('nine confirmed queries survive automatic selection and reload and reach th
    return route.fulfill({json:{caseId,siteUrl:'https://searchtrust-e2e.example.invalid/',revision,settings}});
   }
   if(path.endsWith('/prospect-workflow')&&request.method()==='POST'){
+   expect(request.postDataJSON()).not.toHaveProperty('local_rank_grid');
    discovered=request.postDataJSON().queries;
    expect(discovered).toHaveLength(9);expect(discovered).toEqual(confirmed);
   }
@@ -33,6 +34,7 @@ test('nine confirmed queries survive automatic selection and reload and reach th
  await page.getByRole('button',{name:/Check this prospect/}).click();
  await expect(page.getByRole('heading',{name:'Target keywords (3–10)'})).toBeVisible();
  await expect(page.getByLabel('Target keyword 9',{exact:true})).toHaveValue('Plumber near me');
+ await expect(page.getByText('Services to map')).toHaveCount(0);
  await page.getByLabel('Target keyword 4',{exact:true}).fill('pipe repair Austin');
  await page.getByRole('button',{name:'Start analysis · uses 1 credit'}).click();
  await page.getByRole('button',{name:'Continue with these local peers'}).click();
@@ -48,5 +50,6 @@ test('nine confirmed queries survive automatic selection and reload and reach th
  expect(req.headers()['x-searchtrust-job-id']).toBeTruthy();
  expect((await response.json()).job_id).toBe(req.headers()['x-searchtrust-job-id']);
  expect(req.postDataJSON().queries).toEqual(discovered);
+ expect(req.postDataJSON()).not.toHaveProperty('local_rank_grid');
  expect(req.headers()['x-searchtrust-keyword-digest']).toBe(canonicalDigest(discovered));
 });

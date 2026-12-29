@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { ServicesToMap } from "./ServicesToMap";
+import { gridErrors, gridServices, type GridEdits, type GridService } from "@/lib/local-rank-grid/services";
 import { industryPlan } from "@/lib/target-keywords/industry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -21,6 +23,7 @@ import type { PreflightResponse } from "@/lib/preflight-v22";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 export function TargetKeywordSetup({
   industry = false,
+  grid,
   caseId,
   scope,
   preflight,
@@ -35,13 +38,14 @@ export function TargetKeywordSetup({
   profileUrl,
 }: {
   industry?: boolean;
+  grid?: { edits?: GridEdits; onEdit: (edits: GridEdits) => void };
   caseId: string | null;
   scope: KeywordScope;
   preflight: PreflightResponse;
   value: KeywordDraft | null;
   profileUrl: string | null;
   onEdit: (items: TargetKeyword[]) => void;
-  onConfirm: (value: KeywordDraft) => void;
+  onConfirm: (value: KeywordDraft, services?: GridService[]) => void;
   blocked?: boolean;
   balance?: number | null;
   reviews?: boolean;
@@ -58,14 +62,15 @@ export function TargetKeywordSetup({
   const current = useRef(value);
   current.current = value;
   // Service candidates already extracted by the free preflight; no new provider request.
-  const phrases = (preflight.target_keyword_suggestions?.items ?? [])
-    .filter((p) => industry || p.source !== "site_service_link")
+  const evidence = (preflight.target_keyword_suggestions?.items ?? [])
     .filter(
       (p) =>
         p.source !== "matched_gbp_category" ||
         (p.profile_url !== null &&
           p.profile_url.replace(/\/$/, "") === profileUrl?.replace(/\/$/, "")),
-    )
+    );
+  const phrases = evidence
+    .filter((p) => industry || p.source !== "site_service_link")
     .map((p) => ({
       text: p.text,
       source: {
@@ -99,6 +104,14 @@ export function TargetKeywordSetup({
     ...keywordSuggestions(scope, savedItems, phrases),
   ];
   const items = value?.items ?? [];
+  const services = grid ? gridServices(scope.target_market, [
+    scope.primary_service,
+    ...preflight.service_candidates.map((s) => s.value),
+    ...evidence.map((p) => p.text),
+    ...items.filter((item) => item.origin === "seo" || item.suggestion_refs.some((r) => r.startsWith("saved:")))
+      .map((item) => item.query),
+  ], items.map((item) => item.query), grid.edits) : [];
+  const gridInvalid = gridErrors(services, scope.target_market).some(Boolean);
   const load = useCallback(
     async (replace = false) => {
       if (!caseId) return;
@@ -161,7 +174,7 @@ export function TargetKeywordSetup({
     onEdit(next);
   }
   async function save() {
-    if (busy || !saved || !loaded || !caseId) return;
+    if (busy || !saved || !loaded || !caseId || gridInvalid) return;
     const keywords = parseTargetKeywords(items, limit);
     if (!keywords || blocked) {
       setError(
@@ -224,7 +237,7 @@ export function TargetKeywordSetup({
       const queries = keywords.map((k) => k.query),
         digest = await keywordQueriesDigest(queries);
       if (version !== sequence.current) return;
-      onConfirm({
+      const confirmed: KeywordDraft = {
         items: keywords,
         case_id: caseId,
         binding: {
@@ -233,7 +246,9 @@ export function TargetKeywordSetup({
           queries_digest: digest,
           planning_revision: view.revision,
         },
-      });
+      };
+      if (grid) onConfirm(confirmed, services);
+      else onConfirm(confirmed);
     } catch (e) {
       setError(
         e instanceof Error
@@ -282,7 +297,7 @@ export function TargetKeywordSetup({
       {caseId && busy && !saved ? (
         <p role="status">Loading saved keyword settings…</p>
       ) : null}
-      <fieldset disabled={!caseId || !loaded || busy}>
+      <fieldset className={grid ? "min-w-0" : undefined} disabled={!caseId || !loaded || busy}>
         <legend className="sr-only">Ordered target keywords</legend>
         <div className="flex flex-wrap gap-2">
           {items.map((item, index) => (
@@ -381,6 +396,8 @@ export function TargetKeywordSetup({
           </details>
         )}
       </fieldset>
+      {grid && loaded && <ServicesToMap market={scope.target_market} rows={services}
+        edits={grid.edits} onEdit={grid.onEdit} disabled={busy || !caseId} />}
       {!parseTargetKeywords(items, limit) && loaded ? (
         <p role="status" className="text-sm">
           Use {range} distinct, nonblank keywords, each no longer than 300
@@ -418,6 +435,7 @@ export function TargetKeywordSetup({
             !caseId ||
             !loaded ||
             busy ||
+            gridInvalid ||
             !parseTargetKeywords(items, limit)
           }
           onClick={() => void save()}

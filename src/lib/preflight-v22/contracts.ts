@@ -91,6 +91,7 @@ export interface PreflightResponse {
 }
 
 export interface CompetitorDiscoveryRequest {
+  local_rank_grid?: import("../local-rank-grid/services").GridService[];
   case_id: string;
   business_identity: BusinessIdentity;
   primary_service: string;
@@ -130,6 +131,9 @@ export interface CompetitorDiscoveryResult {
   candidate_digest: string;
   market_snapshot_id: string;
   market_snapshot_checksum: string;
+  local_rank_grid_rivals?: import("../local-rank-grid/rivals").GridRivals;
+  local_rank_grid_snapshot?: { snapshot_id: string; snapshot_checksum: string };
+  local_rank_grid_skip_reason?: "missing_customer_id" | "insufficient_quota" | "unsupported_country" | "unavailable";
   candidates: CompetitorCandidate[];
   ready_for_confirmation: boolean;
   data_gaps: DataGap[];

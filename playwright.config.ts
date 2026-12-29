@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_IDENTITY } from "./src/lib/e2e-v22/config";
 
 const baseURL = "http://127.0.0.1:3100";
 
@@ -46,6 +47,8 @@ export default defineConfig({
     env: {
       VERCEL_ENV: "",
       V22_PUBLIC_ENTRY_ENABLED: "true",
+      V22_LOCAL_GRID_ENABLED: "true",
+      LOCAL_GRID_ACCOUNT_IDS: E2E_IDENTITY.internalUserId,
       NEXT_PUBLIC_E2E_TEST_MODE: "true",
       NEXT_PUBLIC_E2E_BASE_URL: baseURL,
       NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "",

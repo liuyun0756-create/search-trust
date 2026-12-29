@@ -1,3 +1,4 @@
+import type { GridEdits, GridService } from "../local-rank-grid/services";
 import type {PreflightBranchReceipt} from "@/lib/preflight-branch/contracts";
 import {checkedKeywordQueries,type KeywordDraft,type KeywordBinding,type TargetKeyword} from '../target-keywords/contracts';
 import type { BusinessIdentity, TargetMarket } from "@/lib/report-v22/generated/types";
@@ -35,6 +36,8 @@ export interface NewCaseDraft {
   schema_version: typeof DRAFT_SCHEMA_VERSION | typeof KEYWORD_DRAFT_SCHEMA_VERSION;
   target_keywords?: KeywordDraft | null;
   discovery_keywords?: KeywordBinding | null;
+  grid_edits?: GridEdits;
+  local_rank_grid?: GridService[];
   created_at: string;
   updated_at: string;
   expires_at: string;
@@ -61,7 +64,8 @@ export interface NewCaseDraft {
 export type WorkspaceEvent =
   | {type:"CONFIRM_SCOPE_FOR_KEYWORDS";confirmation:BusinessConfirmation}
   | {type:"EDIT_TARGET_KEYWORDS";items:TargetKeyword[]}
-  | {type:"CONFIRM_TARGET_KEYWORDS";value:KeywordDraft}
+  | {type:"EDIT_GRID_SERVICES"; edits:GridEdits}
+  | {type:"CONFIRM_TARGET_KEYWORDS";value:KeywordDraft;services?:GridService[]}
 
   | { type: "CHANGE_SOURCE"; goal: WorkGoal; site_url: string; gbp_url: string | null }
   | { type: "START_PREFLIGHT" }
@@ -172,14 +176,18 @@ export function reduceWorkspaceState(
   switch (event.type) {
     case "CONFIRM_SCOPE_FOR_KEYWORDS":
       if(state.schema_version!==KEYWORD_DRAFT_SCHEMA_VERSION||state.prospect_workflow_id)return state;
-      return touch(state,{branch_confirmation:state.branch_confirmation===null?null:undefined,...clearDiscovery(),stage:"business_confirmation",business_confirmation:event.confirmation,target_keywords:null},now);
+      return touch(state,{branch_confirmation:state.branch_confirmation===null?null:undefined,...clearDiscovery(),stage:"business_confirmation",business_confirmation:event.confirmation,target_keywords:null,grid_edits:undefined,local_rank_grid:undefined},now);
+    case "EDIT_GRID_SERVICES":
+      if (state.schema_version !== KEYWORD_DRAFT_SCHEMA_VERSION || state.stage !== "business_confirmation" || state.prospect_workflow_id) return state;
+      return touch(state, { grid_edits: event.edits, local_rank_grid: undefined }, now);
     case "EDIT_TARGET_KEYWORDS":
       if(state.schema_version!==KEYWORD_DRAFT_SCHEMA_VERSION||state.stage!=="business_confirmation"||state.prospect_workflow_id)return state;
       return touch(state,{target_keywords:{items:event.items,binding:null,case_id:state.target_keywords?.case_id??null}},now);
     case "CONFIRM_TARGET_KEYWORDS":
       if(state.schema_version!==KEYWORD_DRAFT_SCHEMA_VERSION||state.prospect_workflow_id||!state.business_confirmation||!event.value.binding
         ||JSON.stringify(checkedKeywordQueries(event.value.items.map(k=>k.query),10))!==JSON.stringify(event.value.binding.queries))return state;
-      return touch(state,{stage:"prospect_start",target_keywords:event.value},now);
+      return touch(state, { stage: "prospect_start", target_keywords: event.value,
+        local_rank_grid: event.services?.length ? event.services.map(row => ({ ...row, query: row.query.trim() })) : undefined }, now);
     case "CHANGE_SOURCE":
       return touch(state, {
         goal: event.goal,
@@ -190,6 +198,7 @@ export function reduceWorkspaceState(
         preflight_error: null,
         business_confirmation: null,
         branch_confirmation:undefined,...clearDiscovery(),
+        ...(state.schema_version === KEYWORD_DRAFT_SCHEMA_VERSION ? { grid_edits: undefined, local_rank_grid: undefined } : {}),
       }, now);
     case "START_PREFLIGHT":
       return state.stage === "preflight_running" ? state : touch(state, { stage: "preflight_running", preflight_error: null }, now);
@@ -232,7 +241,8 @@ export function reduceWorkspaceState(
       return touch(state, {
         stage: "competitor_confirmation",
         discovery_status: event.status,
-        selected_competitor_ids: defaultCompetitorSelection(candidates),
+        selected_competitor_ids: event.status.result?.local_rank_grid_rivals?.recommended.map((entry) => entry.competitor_id)
+          ?? defaultCompetitorSelection(candidates),
       }, now);
     }
     case "DISCOVERY_REQUEST_FAILED":

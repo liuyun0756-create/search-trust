@@ -1,13 +1,19 @@
 import Ajv2020, { type ErrorObject, type ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 
+import { gridRequestSchema, validGridRequest } from "../local-rank-grid/services";
 import apiSchema from "../report-v22/contracts/api_v2.schema.json";
 import { validateReportV22 } from "../report-v22";
 import type { AnalyzeRequest, TaskCreateResponse, TaskStatusResponse, ValidationResult } from "./contracts";
 
 const ajv = new Ajv2020({ allErrors: true, coerceTypes: false, removeAdditional: false, strict: true });
 addFormats(ajv);
-const definitions = apiSchema.$defs;
+// Extend only the internal intake. Do not widen the generated report schemas.
+const original = apiSchema.$defs.AnalyzeRequest;
+const definitions = {
+  ...apiSchema.$defs,
+  AnalyzeRequest: { ...original, properties: { ...original.properties, local_rank_grid: gridRequestSchema } },
+};
 const root = (name: "AnalyzeRequest" | "TaskCreateResponse" | "TaskStatusResponse") => ({
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $ref: `#/$defs/${name}`,
@@ -28,6 +34,9 @@ function structural<T>(validator: ValidateFunction<T>, value: unknown): Validati
 export function parseAnalyzeRequest(value: unknown): ValidationResult<AnalyzeRequest> {
   const parsed = structural(analyze, value);
   if (!parsed.ok) return parsed;
+  if (parsed.value.local_rank_grid && !validGridRequest(parsed.value.local_rank_grid, parsed.value.target_market)) {
+    return { ok: false, issues: [{ path: "/local_rank_grid", message: "Invalid service map request." }] };
+  }
   const queries = parsed.value.queries.map((query) => query.trim().toLocaleLowerCase());
   if (queries.some((query) => !query) || new Set(queries).size !== queries.length) {
     return { ok: false, issues: [{ path: "/queries", message: "Queries must be nonblank and unique." }] };

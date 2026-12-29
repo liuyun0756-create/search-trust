@@ -2,7 +2,9 @@ import {randomUUID} from "node:crypto";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {describe,it,expect,vi} from "vitest";
 import {FirstServiceEntryRepository} from "./entry-server";
-import type {EntryCommand} from "./entry-contract";
+import {parseEntryCommand, type EntryCommand} from "./entry-contract";
+import {gridRef, gridStatus, services} from "../../../e2e/fixtures/local-grid";
+import {FirstServiceDiscoveryRepository} from "../report-capability/first-service-discovery";
 import {canonicalDigest} from "../verified-analysis-v22/digest";
 import {E2E_BUSINESS,E2E_MARKET,discoveryStatusFixture} from "../../../e2e/fixtures/preflight";
 vi.mock("server-only",()=>({}));
@@ -60,5 +62,70 @@ describe("first-service entry trusted projections",()=>{
   it.each([["08006","UNAVAILABLE"],["40001","CONFLICT"],["P0001","NOT_READY"]])("preserves ambiguous confirmation %s for recovery",async(code,expected)=>{
     const f=fixture(true);f.rpc.mockResolvedValueOnce({data:f.raw,error:null}).mockResolvedValueOnce({data:null,error:{code,message:"private"}} as never);
     await expect(f.repo.execute(f.user,f.caseId,f.command)).rejects.toThrow(expected);
+  });
+});
+
+describe("first service map hand-off", () => {
+  it("accepts only service intent on start, never a browser flag, ref or confirmation override", () => {
+    const { command } = fixture();
+    const input = { ...command, local_rank_grid: services };
+    expect(parseEntryCommand(input)).toEqual(input);
+    for (const extra of [{ gridEnabled: true }, { local_rank_grid_snapshot: gridRef }, { local_rank_grid: [] },
+      { action: "confirm", websites: ["https://example.invalid"] }]) {
+      expect(parseEntryCommand({ ...input, ...extra })).toBeNull();
+    }
+  });
+
+  it("reserves exactly the checked services and rejects unauthorized/city-bearing intent before the RPC", async () => {
+    const f = fixture();
+    const start = { ...f.command, local_rank_grid: services };
+    try {
+      vi.stubEnv("V22_LOCAL_GRID_ENABLED", "true").stubEnv("LOCAL_GRID_ACCOUNT_IDS", "other");
+      expect(await f.repo.read(f.user, f.caseId)).not.toHaveProperty("gridMarket");
+      await expect(f.repo.execute(f.user, f.caseId, start)).rejects.toThrow("CONFLICT");
+      vi.stubEnv("LOCAL_GRID_ACCOUNT_IDS", f.user);
+      await expect(f.repo.execute(f.user, f.caseId, { ...start,
+        local_rank_grid: [{ ...services[0], query: "Austin plumber" }] })).rejects.toThrow("CONFLICT");
+      const calls = f.rpc.mock.calls as unknown as [string, Record<string, unknown>][];
+      expect(calls.every(([name]) => name === "get_v22_first_service_workspace")).toBe(true);
+      f.rpc.mockResolvedValueOnce({ data: f.raw, error: null }).mockResolvedValueOnce({ data: {
+        schema_version: "v22_first_service_discovery_v1", user_id: f.user, case_id: f.caseId,
+        workflow_id: f.workflow, discovery_job_id: f.discovery, idempotency_key: f.workflow,
+        charge_state: "reserved", analysis_job_id: null, phase: "discovering", awaiting_confirmation: false,
+        idempotent: false, credit_balance: 4, created_at: "2026-09-10T08:00:00Z", deadline_at: "2026-09-10T08:20:00Z",
+      }, error: null } as never);
+      await f.repo.execute(f.user, f.caseId, start);
+      expect(calls.find(([name]) => name === "reserve_v22_first_service_discovery")![1].p_request)
+        .toEqual({ case_id: f.caseId, ...f.raw.business, queries: start.queries, local_rank_grid: services });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("records the backend result, restores recommendations and confirms a replacement by saved website", async () => {
+    const f = fixture(true), status = gridStatus();
+    const result = { ...status.result, case_id: f.caseId, discovery_id: f.discovery };
+    const repository = new FirstServiceDiscoveryRepository({ rpc: f.rpc } as unknown as SupabaseClient);
+    const calls = f.rpc.mock.calls as unknown as [string, Record<string, unknown>][];
+    try {
+      vi.stubEnv("V22_LOCAL_GRID_ENABLED", "true").stubEnv("LOCAL_GRID_ACCOUNT_IDS", f.user);
+      await expect(repository.recordBackendOutcome({ userId: f.user, caseId: f.caseId, workflowId: f.workflow,
+        discoveryJobId: f.discovery }, { ...status, discovery_job_id: f.discovery, result })).resolves.toBe("recorded");
+      expect(calls[0][1].p_result).toEqual(result);
+      Object.assign(f.raw.request!, { local_rank_grid: services });
+      Object.assign(f.raw.result!, result);
+      const view = await f.repo.read(f.user, f.caseId);
+      expect(view.gridRivals).toEqual(result.local_rank_grid_rivals);
+      expect(view.gridCustomerName).toBe(f.raw.request!.business_identity.business_name);
+      expect(view.gridMarket).not.toHaveProperty("latitude");
+      const alternate = result.candidates[3];
+      await f.repo.execute(f.user, f.caseId, { ...f.command, websites: [alternate.website_url] });
+      const call = calls.find(([name]) => name === "confirm_v22_first_service_entry")!;
+      const body = JSON.parse(call[1].p_request_canonical as string);
+      expect(body.collection_request.local_rank_grid).toEqual(services);
+      expect(body.collection_request.competitors[0].competitor_id).toBe(alternate.competitor_id);
+      expect(body.competitor_discovery.local_rank_grid_snapshot).toEqual(gridRef);
+      expect(body.competitor_discovery.candidate_digest).toEqual(result.candidate_digest);
+      Object.assign(f.raw.request!, { local_rank_grid: services.slice(1) });
+      await expect(f.repo.read(f.user, f.caseId)).rejects.toThrow("UNAVAILABLE");
+    } finally { vi.unstubAllEnvs(); }
   });
 });

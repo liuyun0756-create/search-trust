@@ -1,5 +1,6 @@
 import {branchConfirmationHeader} from "../preflight-branch/contracts";
 import {supportsIndustry} from '../target-keywords/industry';
+import { localGridAccount } from "../local-rank-grid/config";
 import {industryAccount} from '../target-keywords/config';
 import {checkedKeywordQueries} from '../target-keywords/contracts';
 import { NextRequest, NextResponse } from "next/server";
@@ -46,7 +47,7 @@ export function createProspectWorkflowHandlers(dependencies: Dependencies) {
         return error("INVALID_REQUEST", "The competitor discovery request is invalid.", 400);
       }
       const parsed = parseDiscoveryRequest(body);
-      if (!parsed.ok || parsed.value.case_id !== caseId) {
+      if (!parsed.ok || parsed.value.case_id !== caseId || (parsed.value.local_rank_grid && !localGridAccount(user.userId))) {
         return error("INVALID_REQUEST", "The discovery request does not match this Case.", 400);
       }
       const keywordRevision=request.headers.get("x-searchtrust-keyword-planning-revision");

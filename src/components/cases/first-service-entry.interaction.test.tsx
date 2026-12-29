@@ -4,6 +4,8 @@ import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { FirstServiceEntry } from "./first-service-entry";
+import { gridStatus, services } from "../../../e2e/fixtures/local-grid";
+import { E2E_MARKET } from "../../../e2e/fixtures/preflight";
 import type { EntryView } from "@/lib/first-service-setup/entry-contract";
 const caseId = randomUUID(),
   ownerId = randomUUID();
@@ -229,5 +231,96 @@ it("can confirm an already reserved workflow while new intake is paused", async 
   expect(JSON.parse(writes()[0][1].body)).toMatchObject({
     action: "confirm",
     workflowId: view.workflow!.id,
+  });
+});
+
+describe("first-service optional maps", () => {
+  it("keeps the legacy editor and payload when no account-specific market is provided", async () => {
+    mount();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("checkbox"));
+    expect(screen.queryByText("Services to map")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Use 1 credit & start" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(JSON.parse(writes()[0][1].body)).not.toHaveProperty("local_rank_grid");
+  });
+
+  it("restores a scoped map edit without restoring consent, then submits it once", async () => {
+    view = { ...initial, service: "Plumbing and heating", gridMarket: E2E_MARKET };
+    const first = mount(), user = userEvent.setup();
+    const hvac = await screen.findByRole("textbox", { name: "Heating & cooling" });
+    expect(hvac).toHaveValue("HVAC contractor");
+    await user.clear(hvac);
+    await user.type(hvac, "furnace repair Austin");
+    await user.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("button", { name: "Use 1 credit & start" })).toBeDisabled();
+    await user.clear(hvac);
+    await user.type(hvac, "furnace repair");
+    first.unmount();
+    mount();
+    expect(await screen.findByRole("textbox", { name: "Heating & cooling" })).toHaveValue("furnace repair");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Use 1 credit & start" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(JSON.parse(writes()[0][1].body).local_rank_grid).toEqual(services);
+  });
+
+  it("preselects only the recommended websites and sends the SEO replacement without a browser snapshot", async () => {
+    const { result } = gridStatus();
+    view = { ...active(), gridCustomerName: "Hudson Plumbing, Heating & Air LLC", gridMarket: E2E_MARKET, gridRivals: result.local_rank_grid_rivals,
+      candidates: result.candidates.map(c => ({ name: c.business_name, website: c.website_url, reason: c.relevance_reason })) };
+    const session = mount();
+    const user = userEvent.setup(), boxes = await screen.findAllByRole("checkbox");
+    expect(boxes).toHaveLength(6);
+    expect(screen.getByText(/Ahead of Hudson Plumbing, Heating & Air LLC at 9 of 9 points/)).toBeVisible();
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[3]).toBeDisabled();
+    await user.click(boxes[0]);
+    await user.click(boxes[3]);
+    session.unmount();
+    mount();
+    const recovered = await screen.findAllByRole("checkbox");
+    expect(recovered[3]).toBeChecked();
+    expect(recovered[0]).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Confirm competitors & prepare report" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    const body = JSON.parse(writes()[0][1].body);
+    expect(body.websites).toEqual(view.candidates.slice(1, 4).map(c => c.website));
+    expect(body).not.toHaveProperty("local_rank_grid");
+    expect(body).not.toHaveProperty("local_rank_grid_snapshot");
+  });
+
+  it("uses the confirmed business name for a missing rival and a restored grid reason", async () => {
+    const { result } = gridStatus();
+    const name = "Pine $& River Heating Co.";
+    Object.assign(result.local_rank_grid_rivals.businesses[0], {
+      main_rival: null, closer_target: null, no_main_reason: "no_rival_ahead_at_three_points",
+      no_closer_reason: "no_rival_ahead_at_three_points",
+    });
+    view = { ...active(), gridCustomerName: name, gridMarket: E2E_MARKET, gridRivals: result.local_rank_grid_rivals,
+      candidates: result.candidates.map((c, i) => ({ name: c.business_name, website: c.website_url,
+        reason: i === 1 ? 'Ahead of you at 9 of 9 checked points for "furnace repair"' : c.relevance_reason })) };
+    mount();
+    expect(await screen.findByText(`No eligible business ranked ahead of ${name} at 3 or more points.`)).toBeVisible();
+    expect(screen.getByText(`Ahead of ${name} at 9 of 9 checked points for "furnace repair"`)).toBeVisible();
+    expect(screen.queryByText(/ahead of you/i)).toBeNull();
+  });
+
+  it("explains the missing rival and missing review evidence without offering a site for a site-less listing", async () => {
+    const rivals = gridStatus().result.local_rank_grid_rivals;
+    const [a, b] = rivals.businesses;
+    Object.assign(a, { main_rival: null, closer_target: null, qualified_points: 5, top_10_points: 3, top_20_points: 4,
+      no_main_reason: "insufficient_qualified_points", no_closer_reason: "insufficient_qualified_points" });
+    Object.assign(b, { closer_target: null, no_closer_reason: "customer_reviews_unavailable" });
+    b.main_rival!.competitor_id = null;
+    rivals.recommended = [];
+    rivals.alternates = [];
+    view = { ...active("needs_competitors"), gridMarket: E2E_MARKET, gridRivals: rivals, candidates: [] };
+    mount();
+    expect(await screen.findByText(/at least 6 usable points/)).toBeVisible();
+    expect(screen.getByText(/review count wasn't available/)).toBeVisible();
+    expect(screen.getByText(/No eligible business had a website/)).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
