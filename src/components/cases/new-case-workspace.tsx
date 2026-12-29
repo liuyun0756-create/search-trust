@@ -840,7 +840,8 @@ export function NewCaseWorkspace({gridEnabled=false,showService=false,planningEn
             {draft.stage === "competitor_confirmation" && draft.discovery_status?.result && (gridEnabled && draft.discovery_status.result.local_rank_grid_rivals ? (
               <section className="space-y-5">
                 <h1 className="text-3xl font-semibold tracking-tight">Confirm competitors</h1>
-                <GridCompetitorPicker rivals={draft.discovery_status.result.local_rank_grid_rivals}
+                <GridCompetitorPicker customer={draft.business_confirmation?.business_identity.business_name}
+                  rivals={draft.discovery_status.result.local_rank_grid_rivals}
                   candidates={draft.discovery_status.result.candidates.map(c => ({
                     id: c.competitor_id, name: c.business_name, website: c.website_url, reason: c.relevance_reason,
                   }))}

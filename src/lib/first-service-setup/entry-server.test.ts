@@ -114,6 +114,7 @@ describe("first service map hand-off", () => {
       Object.assign(f.raw.result!, result);
       const view = await f.repo.read(f.user, f.caseId);
       expect(view.gridRivals).toEqual(result.local_rank_grid_rivals);
+      expect(view.gridCustomerName).toBe(f.raw.request!.business_identity.business_name);
       expect(view.gridMarket).not.toHaveProperty("latitude");
       const alternate = result.candidates[3];
       await f.repo.execute(f.user, f.caseId, { ...f.command, websites: [alternate.website_url] });

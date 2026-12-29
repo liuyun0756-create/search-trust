@@ -268,11 +268,12 @@ describe("first-service optional maps", () => {
 
   it("preselects only the recommended websites and sends the SEO replacement without a browser snapshot", async () => {
     const { result } = gridStatus();
-    view = { ...active(), gridMarket: E2E_MARKET, gridRivals: result.local_rank_grid_rivals,
+    view = { ...active(), gridCustomerName: "Hudson Plumbing, Heating & Air LLC", gridMarket: E2E_MARKET, gridRivals: result.local_rank_grid_rivals,
       candidates: result.candidates.map(c => ({ name: c.business_name, website: c.website_url, reason: c.relevance_reason })) };
     const session = mount();
     const user = userEvent.setup(), boxes = await screen.findAllByRole("checkbox");
     expect(boxes).toHaveLength(6);
+    expect(screen.getByText(/Ahead of Hudson Plumbing, Heating & Air LLC at 9 of 9 points/)).toBeVisible();
     expect(boxes[0]).toBeChecked();
     expect(boxes[3]).toBeDisabled();
     await user.click(boxes[0]);
@@ -288,6 +289,22 @@ describe("first-service optional maps", () => {
     expect(body.websites).toEqual(view.candidates.slice(1, 4).map(c => c.website));
     expect(body).not.toHaveProperty("local_rank_grid");
     expect(body).not.toHaveProperty("local_rank_grid_snapshot");
+  });
+
+  it("uses the confirmed business name for a missing rival and a restored grid reason", async () => {
+    const { result } = gridStatus();
+    const name = "Pine $& River Heating Co.";
+    Object.assign(result.local_rank_grid_rivals.businesses[0], {
+      main_rival: null, closer_target: null, no_main_reason: "no_rival_ahead_at_three_points",
+      no_closer_reason: "no_rival_ahead_at_three_points",
+    });
+    view = { ...active(), gridCustomerName: name, gridMarket: E2E_MARKET, gridRivals: result.local_rank_grid_rivals,
+      candidates: result.candidates.map((c, i) => ({ name: c.business_name, website: c.website_url,
+        reason: i === 1 ? 'Ahead of you at 9 of 9 checked points for "furnace repair"' : c.relevance_reason })) };
+    mount();
+    expect(await screen.findByText(`No eligible business ranked ahead of ${name} at 3 or more points.`)).toBeVisible();
+    expect(screen.getByText(`Ahead of ${name} at 9 of 9 checked points for "furnace repair"`)).toBeVisible();
+    expect(screen.queryByText(/ahead of you/i)).toBeNull();
   });
 
   it("explains the missing rival and missing review evidence without offering a site for a site-less listing", async () => {

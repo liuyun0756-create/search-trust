@@ -501,12 +501,12 @@ export function FirstServiceEntry({
               </div>
             )}
             {phase === "needs_competitors" && view.gridRivals && (
-              <GridCompetitorPicker rivals={view.gridRivals} candidates={[]} selected={[]} onChange={setSelected} />
+              <GridCompetitorPicker customer={view.gridCustomerName} rivals={view.gridRivals} candidates={[]} selected={[]} onChange={setSelected} />
             )}
             {phase === "awaiting_confirmation" && (
               <div>
                 {view.gridRivals ? (
-                  <GridCompetitorPicker rivals={view.gridRivals} candidates={view.candidates.map(c => ({...c, id: c.website}))}
+                  <GridCompetitorPicker customer={view.gridCustomerName} rivals={view.gridRivals} candidates={view.candidates.map(c => ({...c, id: c.website}))}
                     selected={selected} onChange={setSelected} disabled={busy || !!pending} />
                 ) : <fieldset disabled={busy || !!pending}>
                   <legend className="mb-3 text-sm font-semibold">

@@ -69,6 +69,9 @@ test("map terms, keyboard replacement and confirmed choices survive reload at 39
   await start(page).press("Enter");
   expect((await requested).postDataJSON().local_rank_grid).toEqual(services);
   await expect(page.getByText("Furnace repair: top 10 at 3 of 9 points")).toBeVisible();
+  const panel = page.getByRole("region", { name: "Local competitors" });
+  await expect(panel).toContainText("Ahead of SearchTrust E2E Plumbing at 9 of 9 points.");
+  await expect(panel).not.toContainText(/ahead of you/i);
   await expect(page.getByText("Market panel · not from the grid")).toHaveCount(2);
   const boxes = page.getByRole("checkbox");
   await expect(boxes).toHaveCount(6);

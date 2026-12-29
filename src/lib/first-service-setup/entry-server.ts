@@ -43,7 +43,8 @@ export class FirstServiceEntryRepository {
     const {display_name, country_code, city, region} = business.value.target_market;
     const view: EntryView={caseId,scopeHash:canonicalDigest(r.business),creditBalance:r.credit_balance as number,
       ...(localGridAccount(userId) ? { gridMarket: {display_name, country_code, city, region},
-        ...(found?.local_rank_grid_rivals ? {gridRivals: found.local_rank_grid_rivals} : {}) } : {}),
+        ...(found?.local_rank_grid_rivals ? {gridRivals: found.local_rank_grid_rivals,
+          gridCustomerName: current?.business_identity.business_name} : {}) } : {}),
       sourcesReady:gsc.ready&&ga4.ready&&!!business.value.business_identity.public_gbp_url,otherWork:r.other_work,
       gscSnapshotId:gsc.id,ga4SnapshotId:ga4.id,service,market,
       queries:current?.queries??[`${service} ${market}`,`${service} near me`,`${service} local service`],

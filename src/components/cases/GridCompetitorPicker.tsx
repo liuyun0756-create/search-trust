@@ -4,15 +4,16 @@ import { Check, Droplets, Wind } from "lucide-react";
 import { useId } from "react";
 import type { GridRivals, ServiceRivals } from "@/lib/local-rank-grid/rivals";
 
-const reasons = {
+const reasons = (customer: string) => ({
   insufficient_qualified_points: "We need at least 6 usable points to choose a rival.",
-  no_rival_ahead_at_three_points: "No eligible business ranked ahead of you at 3 or more points.",
+  no_rival_ahead_at_three_points: `No eligible business ranked ahead of ${customer} at 3 or more points.`,
   unsupported_business_line: "We couldn't match local business categories to this service.",
-  customer_reviews_unavailable: "Your review count wasn't available to choose a closer target.",
+  customer_reviews_unavailable: `The review count wasn't available for ${customer}, so we couldn't choose a closer target.`,
   no_eligible_closer_target: "No other rival met both the ranking and review requirements.",
-};
+});
 
-function ServiceResult({ line }: { line: ServiceRivals }) {
+function ServiceResult({ line, customer }: { line: ServiceRivals; customer: string }) {
+  const messages = reasons(customer);
   const { main_rival: main, closer_target: closer, qualified_points: total } = line;
   const Icon = line.business_line_id === "plumbing" ? Droplets : Wind;
   const title = line.query.charAt(0).toUpperCase() + line.query.slice(1);
@@ -26,16 +27,17 @@ function ServiceResult({ line }: { line: ServiceRivals }) {
         {Array.from({ length: total }, (_, i) => <span key={i} className={"h-1.5 flex-1 rounded-sm " + (i < line.top_10_points ? "bg-[#518360]" : "bg-[#e0ebe1]")} />)}
       </div>}
       {main ? (
-        <p><strong className="text-[#192f20]">Main rival:</strong> {main.name}{/[.!?]$/.test(main.name) ? "" : "."} Ahead of you at {main.ahead_points} of {total} points.</p>
-      ) : <p className="mt-3">{reasons[line.no_main_reason!]}</p>}
+        <p><strong className="text-[#192f20]">Main rival:</strong> {main.name}{/[.!?]$/.test(main.name) ? "" : "."} Ahead of {customer} at {main.ahead_points} of {total} points.</p>
+      ) : <p className="mt-3">{messages[line.no_main_reason!]}</p>}
       {closer ? (
-        <p className="mt-2"><strong className="text-[#192f20]">Closer target:</strong> {closer.name}{/[.!?]$/.test(closer.name) ? "" : "."} {closer.review_count?.toLocaleString("en-US")} reviews, ahead at {closer.ahead_points} of {total} points.</p>
-      ) : main && <p className="mt-2">{reasons[line.no_closer_reason!]}</p>}
+        <p className="mt-2"><strong className="text-[#192f20]">Closer target:</strong> {closer.name}{/[.!?]$/.test(closer.name) ? "" : "."} {closer.review_count?.toLocaleString("en-US")} reviews, ahead of {customer} at {closer.ahead_points} of {total} points.</p>
+      ) : main && <p className="mt-2">{messages[line.no_closer_reason!]}</p>}
     </article>
   );
 }
 
-export function GridCompetitorPicker({ rivals, candidates, selected, onChange, disabled = false }: {
+export function GridCompetitorPicker({ rivals, customer = "the confirmed business", candidates, selected, onChange, disabled = false }: {
+  customer?: string;
   rivals: GridRivals;
   candidates: { id: string; name: string; website: string; reason: string }[];
   selected: string[];
@@ -47,7 +49,7 @@ export function GridCompetitorPicker({ rivals, candidates, selected, onChange, d
   return (
     <section className="space-y-5" aria-label="Local competitors">
       <div className={rivals.businesses.length === 2 ? "grid min-w-0 gap-4 xl:grid-cols-2" : ""}>
-        {rivals.businesses.map((line) => <ServiceResult key={line.business_line_id} line={line} />)}
+        {rivals.businesses.map((line) => <ServiceResult key={line.business_line_id} line={line} customer={customer} />)}
       </div>
       {candidates.length > 0 ? (
         <fieldset disabled={disabled} className="min-w-0 rounded-2xl border border-[#dce5da] bg-white px-4 pb-3 pt-5 sm:px-6">
@@ -79,7 +81,10 @@ export function GridCompetitorPicker({ rivals, candidates, selected, onChange, d
                   </span>
                   <span id={id + "-why-" + index} className="col-start-2 text-[13px] leading-5 text-[#455e4c] [overflow-wrap:anywhere] md:col-start-3">
                     {origin.source === "panel_order" && <strong className="block text-xs font-semibold text-[#765110]">Market panel · not from the grid</strong>}
-                    {candidate.reason.replace(/^From the market panel, not the grid\. /, "")}
+                    {origin.source === "panel_order"
+                      ? candidate.reason.replace(/^From the market panel, not the grid\. /, "")
+                      // Older grid drafts retain the original digest-bound reason. Change only its display.
+                      : candidate.reason.replace(/^Ahead of you at /, () => `Ahead of ${customer} at `)}
                   </span>
                 </label>
               </div>

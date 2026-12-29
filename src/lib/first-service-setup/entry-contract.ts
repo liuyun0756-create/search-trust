@@ -18,6 +18,7 @@ export type EntryView = {
   candidates: { website: string; name: string; reason: string }[];
   supplements: string[];
   gridMarket?: GridMarket;
+  gridCustomerName?: string;
   gridRivals?: import("../local-rank-grid/rivals").GridRivals;
 };
 export function parseEntryCommand(value: unknown): EntryCommand | null {
