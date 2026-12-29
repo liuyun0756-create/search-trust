@@ -84,8 +84,11 @@ test("map terms, keyboard replacement and confirmed choices survive reload at 39
   await expect(boxes.nth(3)).toBeChecked();
   await expect(boxes.nth(2)).not.toBeChecked();
   await page.getByRole("button", { name: "Confirm 3 competitors" }).press("Enter");
+  const generate = page.getByRole("button", { name: "Generate Prospect report" });
+  // Restored planning settings load asynchronously. press() does not wait for enablement.
+  await expect(generate).toBeEnabled();
   const analyzing = page.waitForRequest((r) => r.url().endsWith("/api/v2/analyze"));
-  await page.getByRole("button", { name: "Generate Prospect report" }).press("Enter");
+  await generate.press("Enter");
   const analysis = (await analyzing).postDataJSON();
   expect(analysis.local_rank_grid).toEqual(services);
   expect(analysis.competitors.map((c: { business_name: string }) => c.business_name))
