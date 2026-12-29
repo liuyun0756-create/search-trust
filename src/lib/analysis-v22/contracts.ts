@@ -9,6 +9,7 @@ export interface ConfirmedCompetitor {
 }
 
 export interface AnalyzeRequest {
+  local_rank_grid?: import("../local-rank-grid/services").GridService[];
   case_id: string;
   report_type: "prospect";
   business_identity: BusinessIdentity;
@@ -16,6 +17,7 @@ export interface AnalyzeRequest {
   target_market: TargetMarket;
   queries: string[];
   competitors: ConfirmedCompetitor[];
+  generation_limits?: { competitor_count: number };
   first_party_snapshots?: [];
   parent_report?: null;
 }

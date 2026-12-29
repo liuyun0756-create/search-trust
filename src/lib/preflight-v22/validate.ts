@@ -1,6 +1,8 @@
 import Ajv2020, { type ErrorObject, type ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 
+import { gridRivalsSchema, matchesPanel } from "../local-rank-grid/rivals";
+import { gridRequestSchema, validGridRequest } from "../local-rank-grid/services";
 import apiSchema from "../report-v22/contracts/api_v2.schema.json";
 
 import type {
@@ -41,6 +43,7 @@ const discoveryRequestSchema = {
     queries: { type: "array", minItems: 3, maxItems: 10, items: { type: "string" } },
     search_language: { type: "string", minLength: 2, maxLength: 12, pattern: "^[A-Za-z0-9-]+$" },
     search_device: { enum: ["desktop", "mobile"] },
+    local_rank_grid: gridRequestSchema,
     supplemental_website_urls: { type: "array", maxItems: 3, items: { type: "string", format: "uri" } },
   },
   $defs: definitions,
@@ -55,6 +58,12 @@ const discoveryResult = {
   properties: {
     discovery_id: uuid, case_id: uuid, input_digest: digest, candidate_digest: digest,
     market_snapshot_id: uuid, market_snapshot_checksum: digest,
+    local_rank_grid_rivals: gridRivalsSchema,
+    local_rank_grid_snapshot: {
+      type: "object", additionalProperties: false, required: ["snapshot_id", "snapshot_checksum"],
+      properties: { snapshot_id: uuid, snapshot_checksum: digest },
+    },
+    local_rank_grid_skip_reason: { enum: ["missing_customer_id", "insufficient_quota", "unsupported_country", "unavailable"] },
     candidates: { type: "array", maxItems: 6, items: candidate },
     ready_for_confirmation: { type: "boolean" },
     data_gaps: { type: "array", maxItems: 50, items: dataGap },
@@ -126,6 +135,9 @@ export function parseDiscoveryRequest(value: unknown): ValidationResult<Competit
   if (queries.some((query) => !query) || new Set(queries).size !== queries.length) {
     return { ok: false, issues: [{ path: "/queries", message: "Queries must be nonblank and unique." }] };
   }
+  if (parsed.value.local_rank_grid && !validGridRequest(parsed.value.local_rank_grid, parsed.value.target_market)) {
+    return { ok: false, issues: [{ path: "/local_rank_grid", message: "Use distinct services and search terms without the city." }] };
+  }
   const domains = (parsed.value.supplemental_website_urls ?? []).map((url) => {
     try { return new URL(url).hostname.toLocaleLowerCase().replace(/^www\./, ""); } catch { return ""; }
   });
@@ -139,6 +151,11 @@ export function parseDiscoveryStatusResponse(value: unknown): ValidationResult<C
   const parsed = structural(validateDiscoveryStatusStructure, value);
   if (!parsed.ok) return parsed;
   const { status, stage, progress, result, error } = parsed.value;
+  if (result?.local_rank_grid_snapshot && result.local_rank_grid_skip_reason)
+    return { ok: false, issues: [{path: "/result", message: "A completed map cannot be skipped."}] };
+  if (result?.local_rank_grid_rivals && (!result.local_rank_grid_snapshot
+    || !matchesPanel(result.local_rank_grid_rivals, result.candidates)))
+    return { ok: false, issues: [{path: "/result/local_rank_grid_rivals", message: "The map and candidate list do not match."}] };
   const valid = status === "succeeded"
     ? stage === "completed" && progress === 100 && result !== null && error === null
     : status === "failed"

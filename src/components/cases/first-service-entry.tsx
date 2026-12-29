@@ -8,6 +8,9 @@ import {
   type EntryCommand,
   type EntryView,
 } from "@/lib/first-service-setup/entry-contract";
+import { GridCompetitorPicker } from "./GridCompetitorPicker";
+import { ServicesToMap } from "./ServicesToMap";
+import { gridErrors, gridIntent, gridServices, validGridEdits, type GridEdits } from "@/lib/local-rank-grid/services";
 import { PlanningSettings, type PlanningStatus } from "./PlanningSettings";
 
 const button =
@@ -61,6 +64,7 @@ export function FirstServiceEntry({
     [queries, setQueries] = useState<string[]>([]),
     [selected, setSelected] = useState<string[]>([]),
     [urls, setUrls] = useState("");
+  const [edits, setEdits] = useState<GridEdits>({});
   const [pending, setPending] = useState<EntryCommand | null>(null);
   const [planning, setPlanning] = useState<PlanningStatus>({
     ready: false,
@@ -72,6 +76,8 @@ export function FirstServiceEntry({
     lastScope = useRef<string | null>(null);
   const storageKey = `searchtrust:first-service:${ownerId}:${caseId}`,
     endpoint = `/api/v2/cases/${caseId}/first-service`;
+  const services = view?.gridMarket ? gridServices(view.gridMarket, [view.service, ...queries], queries, edits) : [];
+  const gridInvalid = gridErrors(services, view?.gridMarket).some(Boolean);
   const acceptView = useCallback(
     (next: EntryView) => {
       if (
@@ -84,16 +90,58 @@ export function FirstServiceEntry({
       if (lastScope.current !== next.scopeHash) {
         setAccepted(false);
         setQueries(next.queries);
+        setEdits({});
+        if (next.gridMarket && (!next.workflow || next.workflow.phase === "failed")) {
+          try {
+            const saved = JSON.parse(sessionStorage.getItem(storageKey + ":map:" + next.scopeHash) ?? "null");
+            if (validGridEdits(saved?.edits) && Array.isArray(saved.queries)
+              && saved.queries.length === next.queries.length && saved.queries.every((q: unknown) => typeof q === "string" && q.length <= 300)) {
+              setQueries(saved.queries);
+              setEdits(saved.edits);
+            }
+          } catch { /* An unreadable local edit never replaces a saved request. */ }
+        }
         lastScope.current = next.scopeHash;
       } else
         setQueries((previous) => (previous.length ? previous : next.queries));
-      if (lastDiscovery.current !== next.workflow?.discoveryId) {
-        setSelected([]);
-        lastDiscovery.current = next.workflow?.discoveryId ?? null;
+      // Polling can first see this ID while discovery is still running.
+      const panelKey = next.gridRivals ? next.workflow?.discoveryId + ":rivals" : next.workflow?.discoveryId;
+      if (lastDiscovery.current !== panelKey) {
+        const sites = next.candidates.map((c) => c.website);
+        let choices = next.gridRivals ? sites.slice(0, next.gridRivals.recommended.length) : [];
+        if (next.gridRivals && next.workflow?.phase === "awaiting_confirmation") {
+          try {
+            const saved = JSON.parse(sessionStorage.getItem(storageKey + ":panel") ?? "null");
+            if (saved?.discoveryId === next.workflow.discoveryId && Array.isArray(saved.selected)
+              && saved.selected.length <= 3 && new Set(saved.selected).size === saved.selected.length
+              && saved.selected.every((site: unknown) => typeof site === "string" && sites.includes(site))) {
+              choices = saved.selected;
+            }
+          } catch { /* Use the saved discovery's recommendations, not an invalid draft. */ }
+        }
+        setSelected(choices);
+        lastDiscovery.current = panelKey ?? null;
       }
     },
-    [caseId],
+    [caseId, storageKey],
   );
+  useEffect(() => {
+    if (!view?.gridMarket) return;
+    const key = storageKey + ":map:" + view.scopeHash;
+    try {
+      if (view.workflow && view.workflow.phase !== "failed") sessionStorage.removeItem(key);
+      else if (queries.length) sessionStorage.setItem(key, JSON.stringify({ queries, edits }));
+    } catch { /* Keep in-memory edits usable when storage is unavailable. */ }
+  }, [storageKey, view, queries, edits]);
+  useEffect(() => {
+    if (!view?.gridRivals || !view.workflow) return;
+    const key = storageKey + ":panel";
+    try {
+      if (view.workflow.phase === "awaiting_confirmation")
+        sessionStorage.setItem(key, JSON.stringify({ discoveryId: view.workflow.discoveryId, selected }));
+      else sessionStorage.removeItem(key);
+    } catch { /* The saved discovery can still be used without local draft storage. */ }
+  }, [storageKey, view, selected]);
   const refresh = useCallback(async () => {
     if (lock.current) return;
     const revision = ++version.current;
@@ -153,7 +201,7 @@ export function FirstServiceEntry({
     if (
       lock.current ||
       !view ||
-      (!retry && action === "start" && !intakeEnabled)
+      (!retry && action === "start" && (!intakeEnabled || gridInvalid))
     )
       return;
     if (
@@ -176,6 +224,7 @@ export function FirstServiceEntry({
       ga4SnapshotId: view.ga4SnapshotId!,
       scopeHash: view.scopeHash,
       acceptedCredit: accepted,
+      ...(action === "start" ? gridIntent(services) : {}),
       queries: action === "start" ? queries.map((q) => q.trim()) : view.queries,
       websites:
         action === "confirm"
@@ -373,8 +422,7 @@ export function FirstServiceEntry({
                   <h3 className="font-semibold">Search scope to check</h3>
                   <p className="mt-2 text-sm leading-6 text-[#526857]">
                     {view.service} · {view.market}. Review these suggested
-                    queries before starting. Search collection currently uses
-                    English, mobile results.
+                    queries before starting. {services.length ? "We check map locations separately from mobile search results." : "Search collection currently uses English, mobile results."}
                   </p>
                   <div className="mt-4 space-y-3">
                     {queries.map((q, i) => (
@@ -394,6 +442,8 @@ export function FirstServiceEntry({
                       </label>
                     ))}
                   </div>
+                  {view.gridMarket && <ServicesToMap market={view.gridMarket} rows={services} edits={edits}
+                    onEdit={setEdits} disabled={busy || !!pending} />}
                 </div>
                 <div className="rounded-xl bg-[#f4f7f2] p-5">
                   <ShieldCheck size={22} aria-hidden="true" />
@@ -429,6 +479,7 @@ export function FirstServiceEntry({
                       busy ||
                       !!pending ||
                       !accepted ||
+                      gridInvalid ||
                       !view.sourcesReady ||
                       view.creditBalance < 1 ||
                       (planningEnabled && !planning.ready)
@@ -449,9 +500,15 @@ export function FirstServiceEntry({
                 </div>
               </div>
             )}
+            {phase === "needs_competitors" && view.gridRivals && (
+              <GridCompetitorPicker rivals={view.gridRivals} candidates={[]} selected={[]} onChange={setSelected} />
+            )}
             {phase === "awaiting_confirmation" && (
               <div>
-                <fieldset disabled={busy || !!pending}>
+                {view.gridRivals ? (
+                  <GridCompetitorPicker rivals={view.gridRivals} candidates={view.candidates.map(c => ({...c, id: c.website}))}
+                    selected={selected} onChange={setSelected} disabled={busy || !!pending} />
+                ) : <fieldset disabled={busy || !!pending}>
                   <legend className="mb-3 text-sm font-semibold">
                     Select 1–3 relevant competitors
                   </legend>
@@ -491,7 +548,7 @@ export function FirstServiceEntry({
                       </label>
                     ))}
                   </div>
-                </fieldset>
+                </fieldset>}
                 <button
                   className={`${button} mt-5`}
                   disabled={

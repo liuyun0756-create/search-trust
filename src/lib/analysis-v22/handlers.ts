@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { localGridAccount } from "../local-rank-grid/config";
 import type { AnalysisRepository } from "./repository";
 import { parseAnalyzeRequest, parseTaskCreateResponse } from "./validate";
 import { parseVersionedTaskStatus, completedReportId } from "./versioned-status";
@@ -75,7 +76,8 @@ export function createAnalysisSubmitHandler(deps: Dependencies) {
       return jsonError("INVALID_REQUEST", "The analysis request is invalid.", 400);
     }
     const parsed = parseAnalyzeRequest(body);
-    if (!parsed.ok) return jsonError("INVALID_REQUEST", "The analysis request is invalid.", 400);
+    if (!parsed.ok || (parsed.value.local_rank_grid && !localGridAccount(user.userId)))
+      return jsonError("INVALID_REQUEST", "The analysis request is invalid.", 400);
     if (deps.isCapabilityIntakeEnabled?.()) {
       const planningRevision=request.headers.get("x-searchtrust-planning-revision");
       if(deps.isPlanningEnabled?.() && (planningRevision===null||!/^(0|[1-9][0-9]{0,9})$/.test(planningRevision)||Number(planningRevision)>2147483647))

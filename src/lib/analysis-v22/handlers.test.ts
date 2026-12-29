@@ -51,8 +51,8 @@ function queued() {
     created_at:"2026-10-21T00:00:00Z",deadline_at:"2026-10-21T00:20:00Z",updated_at:"2026-10-21T00:00:00Z"};
 }
 
-function intakeRequest() {
-  return request("/api/v2/analyze",{method:"POST",body:JSON.stringify(body),headers:{
+function intakeRequest(overrides = {}) {
+  return request("/api/v2/analyze",{method:"POST",body:JSON.stringify({ ...body, ...overrides }),headers:{
     "x-searchtrust-job-id":jobId,"x-searchtrust-discovery-id":discoveryId,"x-searchtrust-workflow-id":workflowId,
     "idempotency-key":`analyze:${jobId}`,"x-searchtrust-user-id":"untrusted-browser-value"}});
 }
@@ -184,4 +184,19 @@ describe("v2.2 analysis handlers", () => {
     expect(repo.getOwned).toHaveBeenCalledWith(userId, jobId);
     expect(await response.json()).toMatchObject({ job_id: jobId, progress: 20, database_report_id: null });
   });
+});
+
+it("keeps map entitlement on the server and forwards the original service intent only for a listed account", async () => {
+  const repo = repository(), fetcher = vi.fn<typeof fetch>(async () => Response.json(queued()));
+  const api = createAnalysisSubmitHandler({ ...deps(repo, fetcher), isCapabilityIntakeEnabled: () => true });
+  const grid = { local_rank_grid: [{ business_line_id: "plumbing", query: "plumber" }] };
+  try {
+    vi.stubEnv("V22_LOCAL_GRID_ENABLED", "true").stubEnv("LOCAL_GRID_ACCOUNT_IDS", "other");
+    expect((await api(intakeRequest(grid))).status).toBe(400);
+    expect(fetcher).not.toHaveBeenCalled();
+    vi.stubEnv("LOCAL_GRID_ACCOUNT_IDS", userId);
+    expect((await api(intakeRequest(grid))).status).toBe(202);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ ...body, ...grid });
+    expect(repo.start).not.toHaveBeenCalled();
+  } finally { vi.unstubAllEnvs(); }
 });

@@ -1,3 +1,5 @@
+import { matchesGridIntent } from "../local-rank-grid/rivals";
+import { validGridEdits, validGridRequest } from "../local-rank-grid/services";
 import {validPreflightBranchReceipt} from "@/lib/preflight-branch/contracts";
 import {validKeywordBinding,type TargetKeyword} from '../target-keywords/contracts';
 import type { WorkGoal } from "./contracts";
@@ -72,7 +74,7 @@ function validBusinessConfirmation(value: unknown): value is BusinessConfirmatio
 
 export function parseDraft(value: unknown, now = new Date()): NewCaseDraft | null {
   const keyword=object(value)&&value.schema_version===KEYWORD_DRAFT_SCHEMA_VERSION;
-  if (!object(value) || Object.keys(value).some((key) => !topLevelKeys.has(key)&&!(keyword&&["target_keywords","discovery_keywords"].includes(key)))) return null;
+  if (!object(value) || Object.keys(value).some((key) => !topLevelKeys.has(key)&&!(keyword&&["target_keywords","discovery_keywords","grid_edits","local_rank_grid"].includes(key)))) return null;
   if (![DRAFT_SCHEMA_VERSION,KEYWORD_DRAFT_SCHEMA_VERSION].includes(value.schema_version as typeof DRAFT_SCHEMA_VERSION) || !goals.has(value.goal as WorkGoal) || !stages.has(value.stage as WorkspaceStage)) return null;
   if (typeof value.created_at !== "string" || typeof value.updated_at !== "string" || typeof value.expires_at !== "string") return null;
   const createdAt = Date.parse(value.created_at);
@@ -87,7 +89,8 @@ export function parseDraft(value: unknown, now = new Date()): NewCaseDraft | nul
   if (typeof value.site_url !== "string" || !(typeof value.gbp_url === "string" || value.gbp_url === null)) return null;
   if (value.preflight !== null && !parsePreflightResponse(value.preflight).ok) return null;
   if (value.branch_confirmation != null && !validPreflightBranchReceipt(value.branch_confirmation)) return null;
-  if (value.discovery_status !== null && !parseDiscoveryStatusResponse(value.discovery_status).ok) return null;
+  const discovery = value.discovery_status === null ? null : parseDiscoveryStatusResponse(value.discovery_status);
+  if (discovery && !discovery.ok) return null;
   if (!(value.discovery_error === null || (object(value.discovery_error)
     && Object.keys(value.discovery_error).every((key) => ["code", "message", "retryable"].includes(key))
     && typeof value.discovery_error.code === "string" && typeof value.discovery_error.message === "string" && typeof value.discovery_error.retryable === "boolean"))) return null;
@@ -102,6 +105,11 @@ export function parseDraft(value: unknown, now = new Date()): NewCaseDraft | nul
   if (!Array.isArray(value.selected_competitor_ids) || value.selected_competitor_ids.length > 3 || !value.selected_competitor_ids.every((item) => typeof item === "string") || new Set(value.selected_competitor_ids).size !== value.selected_competitor_ids.length) return null;
   if (!(value.preflight_error === null || (object(value.preflight_error) && typeof value.preflight_error.code === "string" && typeof value.preflight_error.message === "string"))) return null;
   if(keyword){
+    if (value.grid_edits !== undefined && !validGridEdits(value.grid_edits)) return null;
+    if (value.local_rank_grid !== undefined && (!value.business_confirmation
+      || !validGridRequest(value.local_rank_grid, value.business_confirmation.target_market))) return null;
+    const rivals = discovery?.value.result?.local_rank_grid_rivals;
+    if (rivals && !matchesGridIntent(rivals, value.local_rank_grid)) return null;
     const selection=value.target_keywords,binding=value.discovery_keywords;
     if(binding!==null&&!validKeywordBinding(binding))return null;
     if(selection!==null){

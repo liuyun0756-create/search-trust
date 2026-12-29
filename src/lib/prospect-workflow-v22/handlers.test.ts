@@ -22,7 +22,7 @@ const requestBody = {
   supplemental_website_urls: [],
 };
 
-function request() {
+function request(overrides = {}) {
   return new NextRequest(`http://localhost/api/v2/cases/${caseId}/prospect-workflow`, {
     method: "POST",
     headers: {
@@ -32,7 +32,7 @@ function request() {
       "x-searchtrust-discovery-job-id": discoveryJobId,
       "idempotency-key": `discover:${caseId}:${discoveryJobId}`,
     },
-    body: JSON.stringify(requestBody),
+    body: JSON.stringify({ ...requestBody, ...overrides }),
   });
 }
 
@@ -203,4 +203,30 @@ it("routes a second account's nine-keyword plan only in global mode and only for
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+describe("server-owned grid entitlement", () => {
+  it("rejects browser flags, disabled and unlisted grids before checking allowance or reserving", async () => {
+    const repo = { reserve: vi.fn(), ownsDiscovery: vi.fn() }, checkSearchAllowance = vi.fn(), submit = vi.fn();
+    const api = createProspectWorkflowHandlers({ ...dependencies(repo, submit), checkSearchAllowance });
+    const ctx = { params: Promise.resolve({ id: caseId }) };
+    const grid = { local_rank_grid: [{ business_line_id: "plumbing", query: "plumber" }] };
+    try {
+      vi.stubEnv("V22_LOCAL_GRID_ENABLED", "false").stubEnv("LOCAL_GRID_ACCOUNT_IDS", userId);
+      expect((await api.POST(request(grid), ctx)).status).toBe(400);
+      vi.stubEnv("V22_LOCAL_GRID_ENABLED", "true").stubEnv("LOCAL_GRID_ACCOUNT_IDS", "another");
+      expect((await api.POST(request(grid), ctx)).status).toBe(400);
+      vi.stubEnv("LOCAL_GRID_ACCOUNT_IDS", userId);
+      expect((await api.POST(request({ ...grid, gridEnabled: true }), ctx)).status).toBe(400);
+      expect(checkSearchAllowance).not.toHaveBeenCalled();
+      expect(repo.reserve).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+      checkSearchAllowance.mockResolvedValue("available");
+      repo.reserve.mockResolvedValue({ credit_balance: 5 });
+      submit.mockResolvedValue(Response.json({ status: "queued" }, { status: 202 }));
+      expect((await api.POST(request(grid), ctx)).status).toBe(202);
+      expect(checkSearchAllowance).toHaveBeenCalledWith({ ...requestBody, ...grid });
+      expect(await submit.mock.calls[0][0].json()).toEqual({ ...requestBody, ...grid });
+    } finally { vi.unstubAllEnvs(); }
+  });
 });
